@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 import { getAccessToken } from './oauth.mjs';
+import { apiBaseUrl } from './gateway.mjs';
 import { createOAuthTransport } from './oauth-network.mjs';
 import { atomicJson, readOptional, stateDirectory } from './storage.mjs';
 
@@ -35,14 +36,9 @@ export function responsesCatalog(rows, metadata) {
 }
 
 export async function loadCatalog(env = process.env, options = {}) {
-  const modelsUrl = (env.ZENMUX_API_BASE_URL || 'https://zenmux.ai/api/v1').replace(/\/+$/, '') + '/models';
+  const modelsUrl = apiBaseUrl(env) + '/models';
   const protocolUrl = env.ZENMUX_WORKBUDDY_PROTOCOL_CATALOG_URL ||
     'https://zenmux.ai/api/frontend/model/listByFilter?supported_protocol=responses';
-  const inference = new URL(modelsUrl);
-  if (inference.username || inference.password || inference.search || inference.hash ||
-      (inference.protocol !== 'https:' && !(inference.protocol === 'http:' && inference.hostname === '127.0.0.1'))) {
-    throw new Error('Invalid inference API URL.');
-  }
   const cacheFile = join(stateDirectory(env), 'catalog.json');
   const source = JSON.stringify([modelsUrl, protocolUrl]);
   const transport = createOAuthTransport(env);

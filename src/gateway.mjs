@@ -13,10 +13,16 @@ function endpoint(value) {
   return url.href.replace(/\/+$/, '');
 }
 
+export const defaultApiBaseUrl = 'https://zenmux.ai/api/v1';
+
+export function apiBaseUrl(env = process.env) {
+  return endpoint(env.ZENMUX_API_BASE_URL || defaultApiBaseUrl);
+}
+
 // Fixed routes only: a caller cannot turn the OAuth-bearing gateway into a proxy
 // to an arbitrary host. Protocol conversion remains on the ZenMux server.
 export function gatewayRoutes(env = process.env) {
-  const openai = endpoint(env.ZENMUX_API_BASE_URL || 'https://zenmux.ai/api/v1');
+  const openai = apiBaseUrl(env);
   const anthropic = endpoint(env.ZENMUX_ANTHROPIC_BASE_URL || `${new URL(openai).origin}/api/anthropic`).replace(/\/v1$/, '');
   return new Map([
     ['GET /v1/models', `${openai}/models`],

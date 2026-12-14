@@ -24,8 +24,13 @@ function parseOAuthOrigin(value) {
 export function oauthConfig(env = process.env) {
   const origin = parseOAuthOrigin(env.ZENMUX_WORKBUDDY_OAUTH_ORIGIN || 'https://zenmux.ai');
   const browserOrigin = parseOAuthOrigin(env.ZENMUX_WORKBUDDY_OAUTH_BROWSER_ORIGIN || origin);
+  // Both ZenMux API hosts use the same issuer. Route the back-channel
+  // exchange and refresh only when this installation selects the alternate API.
+  const alternate = origin === 'https://zenmux.ai' &&
+    env.ZENMUX_API_BASE_URL?.replace(/\/+$/, '') === 'https://zenmux.dev/api/v1';
+  const tokenUrl = (alternate ? 'https://zenmux.dev' : origin) + '/oauth/token';
   const dir = stateDirectory(env);
-  return { origin, browserOrigin, dir, file: join(dir, 'credentials.json'),
+  return { origin, browserOrigin, tokenUrl, dir, file: join(dir, 'credentials.json'),
     clientId: env.ZENMUX_WORKBUDDY_CLIENT_ID };
 }
 function credentials(tokens, cfg, clientId, previous, requestedScope = scope) {
@@ -85,7 +90,7 @@ export async function getAccessToken(env = process.env, fetchImpl) {
       await atomicJson(cfg.file,pending);
       let tokens;
       try {
-        tokens=await request(`${cfg.origin}/oauth/token`, new URLSearchParams({ grant_type:'refresh_token',client_id:saved.client_id,refresh_token:saved.refresh_token }),fetchImpl,env);
+        tokens=await request(cfg.tokenUrl, new URLSearchParams({ grant_type:'refresh_token',client_id:saved.client_id,refresh_token:saved.refresh_token }),fetchImpl,env);
       } catch(error) {
         const invalid=['invalid_grant','invalid_token','invalid_client','unauthorized_client'].includes(error.oauthCode);
         if(invalid||error.refreshOutcomeUnknown!==false&&!error.status){await atomicJson(cfg.file,{...pending,refresh_state:{...pending.refresh_state,reason:invalid?'refresh_rejected':'refresh_outcome_unknown'}});throw reauthorizationError();}
@@ -180,7 +185,7 @@ export async function oauthLogin(env = process.env, options = {}) {
         clearTimeout(timer);
         stopReading();
         try {
-          const tokens = await request(`${cfg.origin}/oauth/token`, new URLSearchParams({ grant_type: 'authorization_code', client_id: clientId, code: url.searchParams.get('code'), redirect_uri: redirectUri, code_verifier: verifier }), fetchImpl, env);
+          const tokens = await request(cfg.tokenUrl, new URLSearchParams({ grant_type: 'authorization_code', client_id: clientId, code: url.searchParams.get('code'), redirect_uri: redirectUri, code_verifier: verifier }), fetchImpl, env);
           const saved = credentials(tokens, cfg, clientId, undefined, requestedScope);
           await atomicJson(cfg.file, saved);
           if (res) sendOAuthCompletion(res, clientId);

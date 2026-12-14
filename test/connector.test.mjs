@@ -11,6 +11,8 @@ import { promisify } from 'node:util';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { configureModels, modelPrefix } from '../src/models.mjs';
+import { gatewayRoutes } from '../src/gateway.mjs';
+import { getAccessToken, oauthConfig, oauthLogin } from '../src/oauth.mjs';
 
 const oauthModel = modelPrefix + 'openai/gpt-5';
 const execute = promisify(execFile);
@@ -245,4 +247,44 @@ test('status connector advertises a read-only tool and reports disconnected with
   assert.equal(initialized.result.protocolVersion, '2025-03-26');
   assert.deepEqual(tools.result.tools.map(tool => tool.name), ['zenmux_connection_status', 'zenmux_choose_models', 'zenmux_save_models']);
   assert.match(status.result.content[0].text, /^ZenMux disconnected/);
+});
+
+
+test('manual API host selection routes token and inference requests while keeping browser URLs', async t => {
+  const state = await mkdtemp(join(tmpdir(), 'zenmux-workbuddy-routing-'));
+  t.after(() => rm(state, { recursive: true, force: true }));
+  const env = {
+    ZENMUX_WORKBUDDY_HOME: state,
+    ZENMUX_WORKBUDDY_CLIENT_ID: 'workbuddy-test',
+  };
+  assert.equal(oauthConfig(env).tokenUrl, 'https://zenmux.ai/oauth/token');
+  assert.equal(gatewayRoutes(env).get('POST /v1/responses'), 'https://zenmux.ai/api/v1/responses');
+  env.ZENMUX_API_BASE_URL = 'https://zenmux.dev/api/v1';
+  const routes = gatewayRoutes(env);
+  assert.equal(routes.get('POST /v1/responses'), 'https://zenmux.dev/api/v1/responses');
+  assert.equal(routes.get('GET /v1/models'), 'https://zenmux.dev/api/v1/models');
+  let completion;
+  const grants = [];
+  const exchange = async (url, request) => {
+    assert.equal(url, 'https://zenmux.dev/oauth/token');
+    grants.push(new URLSearchParams(request.body).get('grant_type'));
+    return Response.json({ access_token: 'mock-access', refresh_token: 'mock-refresh', expires_in: 1 });
+  };
+  await oauthLogin(env, {
+    log() {},
+    fetch: exchange,
+    onAuthorize: async link => {
+      const auth = new URL(link);
+      assert.equal(auth.origin + auth.pathname, 'https://zenmux.ai/oauth/authorize');
+      const callback = new URL(auth.searchParams.get('redirect_uri'));
+      assert.equal(callback.hostname, '127.0.0.1');
+      callback.searchParams.set('state', auth.searchParams.get('state'));
+      callback.searchParams.set('code', 'test-code');
+      const response = await fetch(callback);
+      completion = await response.text();
+    },
+  });
+  await getAccessToken(env, exchange);
+  assert.ok(completion.includes('https://zenmux.ai/platform/oauth-completed'));
+  assert.deepEqual(grants, ['authorization_code', 'refresh_token']);
 });

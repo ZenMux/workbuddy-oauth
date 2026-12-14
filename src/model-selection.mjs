@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import { loadCatalog, maxSelected, selectedModels } from './catalog.mjs';
 import { configureModels } from './models.mjs';
+import { apiBaseUrl, defaultApiBaseUrl } from './gateway.mjs';
 import { locked, oauthConfig } from './oauth.mjs';
 import { atomicJson, readOptional, stateDirectory } from './storage.mjs';
 
@@ -10,6 +11,7 @@ function selectionPath(env) {
 
 export async function liveGateway(env) {
   const record = await readOptional(join(stateDirectory(env), 'gateway.json'));
+  if ((record?.apiBase ?? defaultApiBaseUrl) !== apiBaseUrl(env)) return null;
   if (!record || !/^http:\/\/127\.0\.0\.1:[0-9]+$/.test(record.origin) ||
       !/^[A-Za-z0-9_-]{43}$/.test(record.key || '')) return null;
   try {
