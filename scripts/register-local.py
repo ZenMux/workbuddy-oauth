@@ -60,7 +60,7 @@ shutil.copyfile(source / "connector" / "icon.svg", assets / "assets" / "icon.svg
 write_json(owner, {
     "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
     "name": plugin_name,
-    "version": "1.5.1",
+    "version": "1.5.2",
     "description": "在聊天里说「连接 ZenMux」完成授权。默认添加最新的 Responses 模型；说「选择 ZenMux 模型」可自定义列表。",
     "author": {"name": "ZenMux"},
     "homepage": "https://zenmux.ai",

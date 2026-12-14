@@ -7,7 +7,7 @@ const escape = value => String(value).replace(/[&<>"']/g, c => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 })[c]);
 
-function render(models, selected, nonce) {
+function render(models, selected, nonce, csrf) {
   const active = new Set(selected.map(model => model.id));
   const choices = models.map(model =>
     `<label><input type="checkbox" name="model" value="${escape(model.id)}"${active.has(model.id) ? ' checked' : ''}><span><strong>${escape(model.name)}</strong><small>${escape(model.id)}</small></span><time>${escape(model.published)}</time></label>`).join('');
@@ -18,7 +18,7 @@ body{font:16px system-ui,sans-serif;color:#202124;background:#f6f6f8;margin:0} m
 </style>
 <main><h1>ZenMux 模型设置</h1><p>选择要加入 WorkBuddy 的 Responses 模型，最多 ${maxSelected} 个。你之前手动配置的模型会保留。</p>
 <input id="search" type="search" placeholder="搜索模型名称或 ID" aria-label="搜索模型">
-<form method="post"><div class="list">${choices}</div><footer><span id="count" aria-live="polite"></span><button>保存到 WorkBuddy</button></footer></form><p id="result" role="status"></p></main>
+<form method="post"><input type="hidden" name="csrf" value="${csrf}"><div class="list">${choices}</div><footer><span id="count" aria-live="polite"></span><button>保存到 WorkBuddy</button></footer></form><p id="result" role="status"></p></main>
 <script nonce="${nonce}">
 const form = document.querySelector('form');
 const search = document.querySelector('#search');
@@ -65,6 +65,7 @@ export async function startModelSettings(env, getGateway, announce) {
   const { models } = selection;
   const ticket = randomBytes(24).toString('base64url');
   const nonce = randomBytes(16).toString('base64url');
+  const csrf = randomBytes(32).toString('base64url');
   let origin;
   let saving = false;
   const server = createServer(async (req, res) => {
@@ -74,20 +75,25 @@ export async function startModelSettings(env, getGateway, announce) {
         'cache-control': 'no-store',
         'referrer-policy': 'no-referrer',
         'x-content-type-options': 'nosniff',
-        'content-security-policy': `default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'`,
+        'content-security-policy': `default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'; connect-src ${origin}; form-action ${origin}; frame-ancestors 'none'`,
       }).end(content);
     }
     if (req.headers.host !== new URL(origin).host ||
-        req.url !== '/models/' + ticket ||
-        req.headers['sec-fetch-site'] === 'cross-site') {
+        req.url !== '/models/' + ticket) {
       send(404, '页面不存在或链接已过期。');
       return;
     }
     if (req.method === 'GET') {
-      send(200, render(models, selection.selected, nonce), 'text/html');
+      if (req.headers['sec-fetch-site'] === 'cross-site') {
+        send(403, '请在这个设备的浏览器中直接打开设置链接。');
+        return;
+      }
+      send(200, render(models, selection.selected, nonce, csrf), 'text/html');
       return;
     }
-    if (req.method !== 'POST' || req.headers.origin !== origin ||
+    const requestOrigin = req.headers.origin;
+    const opaqueOrigin = requestOrigin === 'null' || requestOrigin === undefined;
+    if (req.method !== 'POST' || (!opaqueOrigin && requestOrigin !== origin) ||
         !req.headers['content-type']?.startsWith('application/x-www-form-urlencoded')) {
       send(403, '请求来源无效。');
       return;
@@ -100,7 +106,15 @@ export async function startModelSettings(env, getGateway, announce) {
         body += chunk.toString('utf8');
         if (body.length > 8192) { send(413, '请求过长。'); return; }
       }
-      const ids = [...new Set(new URLSearchParams(body).getAll('model'))];
+      const form = new URLSearchParams(body);
+      // An embedded WebView can submit from an opaque origin. Require the
+      // separate token rendered by this exact settings page before accepting it.
+      if (form.getAll('csrf').length !== 1 || form.get('csrf') !== csrf) {
+        send(403, '设置表单已失效，请重新打开页面再保存。');
+        return;
+      }
+      if (requestOrigin === 'null') res.setHeader('access-control-allow-origin', 'null');
+      const ids = [...new Set(form.getAll('model'))];
       selection.selected = await saveSelection(env, selection, ids, getGateway);
       selection.previous = ids;
       send(200, '已保存 ' + ids.length + ' 个模型。请重新打开 WorkBuddy 的模型选择器。');

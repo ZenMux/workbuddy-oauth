@@ -112,13 +112,23 @@ for (const loginCommand of ['auth', 'login']) test(`WorkBuddy ${loginCommand} co
   const markup = await page.text();
   assert.match(markup, /openai\/gpt-5/);
   assert.doesNotMatch(markup, /openai\/(image|missing)/);
+  const csrf = markup.match(/name="csrf" value="([^"]+)"/)[1];
+  const form = new URLSearchParams({ model: 'openai/gpt-5', csrf });
   assert.equal((await fetch(settingsUrl, {
-    method: 'POST', headers: { origin: 'https://example.test' },
-    body: new URLSearchParams({ model: 'openai/gpt-5' }),
+    method: 'POST', headers: { origin: 'https://example.test' }, body: form,
   })).status, 403);
   assert.equal((await fetch(settingsUrl, {
-    method: 'POST', headers: { origin: new URL(settingsUrl).origin },
-    body: new URLSearchParams({ model: 'openai/gpt-5' }),
+    method: 'POST', headers: { origin: 'null' },
+    body: new URLSearchParams({ model: 'openai/gpt-5', csrf: 'wrong' }),
+  })).status, 403);
+  const savedFromWebView = await fetch(settingsUrl, {
+    method: 'POST', headers: { origin: 'null' }, body: form,
+  });
+  assert.equal(savedFromWebView.status, 200);
+  assert.equal(savedFromWebView.headers.get('access-control-allow-origin'), 'null');
+  assert.match(await savedFromWebView.text(), /已保存 1 个模型/);
+  assert.equal((await fetch(settingsUrl, {
+    method: 'POST', headers: { origin: new URL(settingsUrl).origin }, body: form,
   })).status, 200);
   const chosen = JSON.parse(await readFile(modelPath, 'utf8'));
   assert.deepEqual(chosen.availableModels, [previous.id, oauthModel]);
