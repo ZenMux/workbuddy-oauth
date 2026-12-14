@@ -1,0 +1,66 @@
+src/models.mjs
+  s_a947bab1dad7de::t_5775682b70a6d7 8-42,44
+src/gateway-recovery.mjs
+  s_a947bab1dad7de::t_a8780e15dc48f4 24-30,62,71
+  s_a947bab1dad7de::t_bb3fd8a55311e4 1-23,31-61,63-70,72-116
+src/model-selection.mjs
+  s_a947bab1dad7de::t_ab955a84114bd0 4,12,32-33
+src/session-start.mjs
+  s_a947bab1dad7de::t_7ef522010226bd 1-11
+package.json
+  s_a947bab1dad7de::t_b00a4370f3a98f 3
+src/cli.mjs
+  s_a947bab1dad7de::t_ab955a84114bd0 6,10,25-27,46,53,57-59,71-78,82,91-92,148,155,158,160,166,171-172,178
+  s_a947bab1dad7de::t_a8780e15dc48f4 52,54-56,63,83-90
+connector/skills/zenmux/SKILL.md
+  s_a947bab1dad7de::t_7ef522010226bd 14
+README.md
+  s_a947bab1dad7de::t_a8780e15dc48f4 99,103-105,193,197-199,247
+test/gateway-recovery.test.mjs
+  s_a947bab1dad7de::t_841553deff9c4b 14,61-65,139,178-179,205-231,281
+  s_a947bab1dad7de::t_3801af96fbe9e8 180-204
+  s_a947bab1dad7de::t_8504b61912bd8a 1-13,15-60,66-96,100-101,103-109,111-138,140-171,173-177,232-235,246-247,255-280,282-290
+  s_a947bab1dad7de::t_343f57da65baa9 236-245,248-254
+  s_a947bab1dad7de::t_6595795b68ba28 97-99,102,110,172
+src/mcp-status.mjs
+  s_a947bab1dad7de::t_ab955a84114bd0 6-7,26,28,66,84,136,179
+  s_a947bab1dad7de::t_7ef522010226bd 141
+scripts/register-local.py
+  s_a947bab1dad7de::t_7ef522010226bd 88,154-161,173-179,187
+connector/cli.json
+  s_a947bab1dad7de::t_37e40496bb2405 7-9
+test/connector.test.mjs
+  s_a947bab1dad7de::t_7ef522010226bd 275
+package-lock.json
+  s_a947bab1dad7de::t_ba3c707e8e1eea 3,9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7a08287fa65ed7800d7a7fba93323cd6925031a2",
+  "prompts": {},
+  "sessions": {
+    "s_a947bab1dad7de": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2731c-c3c5-7f81-857b-635ebe711193",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "箕宿 <jixiu.zlw@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_343f57da65baa9": 107,
+    "t_37e40496bb2405": 137,
+    "t_3801af96fbe9e8": 137,
+    "t_5775682b70a6d7": 137,
+    "t_6595795b68ba28": 107,
+    "t_7ef522010226bd": 137,
+    "t_841553deff9c4b": 107,
+    "t_8504b61912bd8a": 107,
+    "t_a8780e15dc48f4": 137,
+    "t_ab955a84114bd0": 137,
+    "t_b00a4370f3a98f": 137,
+    "t_bb3fd8a55311e4": 137
+  }
+}
