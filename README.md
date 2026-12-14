@@ -4,10 +4,10 @@ Prototype for a WorkBuddy-managed CLI connector. Users install the connector and
 
 ## Install from WorkBuddy
 
-Send this prompt in a new WorkBuddy task on macOS.
+Send this prompt in a new WorkBuddy desktop task.
 
 ```text
-Read https://github.com/ZenMux/workbuddy-oauth and install and enable ZenMux Model Access on this Mac. Keep my existing models and leave browser authorization to me.
+Read https://github.com/ZenMux/workbuddy-oauth and install and enable ZenMux Model Access on this computer. Keep my existing models and leave browser authorization to me.
 ```
 
 ### Optional base URL
@@ -15,10 +15,10 @@ Read https://github.com/ZenMux/workbuddy-oauth and install and enable ZenMux Mod
 A new installation defaults to `https://zenmux.ai/api/v1`. To select another supported ZenMux endpoint, replace `<BASE_URL>` below with the HTTPS base URL supplied by ZenMux, ending in `/api/v1`. Send this prompt in place of the one above.
 
 ```text
-请阅读 https://github.com/ZenMux/workbuddy-oauth 的 README，在这台 Mac 上安装并启用「ZenMux 模型接入」插件。安装时使用 Base URL <BASE_URL>，执行注册脚本时通过 --base-url 参数传入这个地址。保留现有模型配置，浏览器授权由我完成。
+请阅读 https://github.com/ZenMux/workbuddy-oauth 的 README，在本机安装并启用「ZenMux 模型接入」插件。安装时使用 Base URL <BASE_URL>，执行注册脚本时通过 --base-url 参数传入这个地址。保留现有模型配置，浏览器授权由我完成。
 ```
 
-The registration command is `python3 scripts/register-local.py --base-url "<BASE_URL>"`. The plugin uses it for the model list and inference, and uses the same host for OAuth token exchange and refresh. Browser authorization and the completion page stay on `zenmux.ai`. The redirect goes back to a temporary loopback listener on the same Mac. The installer accepts only supported ZenMux endpoints because they receive OAuth tokens.
+The registration command is `python3 scripts/register-local.py --base-url "<BASE_URL>"`. The plugin uses it for the model list and inference, and uses the same host for OAuth token exchange and refresh. Browser authorization and the completion page stay on `zenmux.ai`. The redirect goes back to a temporary loopback listener on the same computer. The installer accepts only supported ZenMux endpoints because they receive OAuth tokens.
 
 Upgrades preserve the selected URL. To change it, repeat the installation prompt with an explicit address, wait for WorkBuddy to load the updated plugin, and send **连接 ZenMux** again. The generated loopback addresses in WorkBuddy’s model settings are managed by the plugin.
 
@@ -26,8 +26,8 @@ Upgrades preserve the selected URL. To change it, repeat the installation prompt
 
 **Use the GitHub source checkout for local installation.** The package `@zenmux/workbuddy-oauth` has no published npm release. The `connector/cli.json` template is for a future marketplace release.
 
-1. Clone this repository. From the checkout, run `npm ci --ignore-scripts` to install the published dependencies from the lockfile, then run `npm test`.
-2. Run `python3 scripts/register-local.py`. If the user provides a base URL in the installation prompt, pass that URL as the value of `--base-url`. The script packs this checkout into a local `.tgz`, configures WorkBuddy to install the CLI from that file, and registers **ZenMux Model Access** in the local marketplace. If this Mac needs an existing SOCKS5 proxy to reach ZenMux, set `ZENMUX_WORKBUDDY_SOCKS_PROXY` for this command.
+1. Use Python 3.9+ and Node.js 22.6+ with npm. On Windows, use `py -3` or `python` in place of `python3`. Clone this repository. From the checkout, run `npm ci --ignore-scripts` to install the published dependencies from the lockfile, then run `npm test`.
+2. Run `python3 scripts/register-local.py`. If the user provides a base URL in the installation prompt, pass that URL as the value of `--base-url`. The script packs this checkout into a local `.tgz`, configures WorkBuddy to install the CLI from that file, and registers **ZenMux Model Access** in the local marketplace. If this computer needs an existing SOCKS5 proxy to reach ZenMux, set `ZENMUX_WORKBUDDY_SOCKS_PROXY` for this command.
 3. In a new WorkBuddy task, click **+ → Plugins → ZenMux Model Access**. Send **连接 ZenMux**, open the authorization link and approve access in the browser. On first login, ZenMux adds the three most recently published Responses text models. You can now select one from the WorkBuddy model picker.
 
 ## Choose models inside WorkBuddy
@@ -38,7 +38,7 @@ Upgrades preserve the selected URL. To change it, repeat the installation prompt
 
 After a plugin upgrade, if WorkBuddy only offers the connection status tool, reopen WorkBuddy after the update finishes and start a new task. For the browser fallback, ask the plugin for **浏览器版模型设置**.
 
-The registration helper targets the macOS desktop client. It adds a plugin to the local marketplace and does not start OAuth or send a model request. Chat authorization uses the bundled ZenMux skill. Model inference uses WorkBuddy’s native Responses requests through the local gateway. Existing WorkBuddy API-key configurations are kept. The plugin currently requires a running local gateway to answer model requests.
+The installer locates the bundled `plugin-creator` in the active WorkBuddy profile. macOS has been tested end to end. Windows and Linux have platform-specific startup commands and still need desktop verification. The helper adds a plugin to the local marketplace and does not start OAuth or send a model request. Chat authorization uses the bundled ZenMux skill. Model inference uses WorkBuddy’s native Responses requests through the local gateway. Existing WorkBuddy API-key configurations are kept. The plugin currently requires a running local gateway to answer model requests.
 
 ## Local prototype
 

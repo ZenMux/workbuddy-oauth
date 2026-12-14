@@ -9,9 +9,13 @@ import sys
 
 root = Path(__file__).resolve().parents[3]
 assets = root / "ai.workbuddy"
-settings = json.loads((assets / "cli.json").read_text())
-config = Path(os.environ.get("WORKBUDDY_CONFIG_DIR", Path.home() / ".workbuddy"))
-nodes = set(config.glob("binaries/node/platforms/*/versions/*/bin/node"))
+settings = json.loads((assets / "cli.json").read_text(encoding="utf-8"))
+config_dir = os.environ.get("WORKBUDDY_CONFIG_DIR") or os.environ.get("CODEBUDDY_CONFIG_DIR")
+config = Path(config_dir or Path.home() / ".workbuddy").expanduser()
+node_root = config / "binaries" / "node"
+binary = "node.exe" if sys.platform == "win32" else "bin/node"
+nodes = set(node_root.glob("versions/*/" + binary))
+nodes.update(node_root.glob("platforms/*/versions/*/" + binary))
 if shutil.which("node"):
     nodes.add(Path(shutil.which("node")))
 
