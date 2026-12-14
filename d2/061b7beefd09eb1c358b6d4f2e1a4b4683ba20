@@ -1,0 +1,26 @@
+test/connector.test.mjs
+  s_a947bab1dad7de::t_9683b2e83feee8 115-116,118,121-131
+scripts/register-local.py
+  s_a947bab1dad7de::t_9683b2e83feee8 63
+src/model-settings.mjs
+  s_a947bab1dad7de::t_9683b2e83feee8 10,21,68,78,82,87-91,94-96,109-117
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d2061b7beefd09eb1c358b6d4f2e1a4b4683ba20",
+  "prompts": {},
+  "sessions": {
+    "s_a947bab1dad7de": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2731c-c3c5-7f81-857b-635ebe711193",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "箕宿 <jixiu.zlw@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_9683b2e83feee8": 100
+  }
+}
