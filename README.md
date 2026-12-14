@@ -1,4 +1,4 @@
-# ZenMux for WorkBuddy
+# ZenMux
 
 Prototype for a WorkBuddy-managed CLI connector. Users install the connector and authorize ZenMux in WorkBuddy. The connector runs OAuth PKCE, adds the three newest text models with confirmed Responses support to WorkBuddy's model configuration, and forwards Responses requests through an authenticated loopback gateway. Only the local gateway key is written to WorkBuddy's model file. OAuth tokens stay in the connector's private state directory. Upstream requests carry `X-Title: workbuddy`.
 
@@ -7,7 +7,7 @@ Prototype for a WorkBuddy-managed CLI connector. Users install the connector and
 Send this prompt in a new WorkBuddy desktop task.
 
 ```text
-Read https://github.com/ZenMux/workbuddy-oauth and install and enable ZenMux Model Access on this computer. Keep my existing models and leave browser authorization to me.
+Read https://github.com/ZenMux/workbuddy-oauth and install and enable the ZenMux plugin on this computer. Keep my existing models and leave browser authorization to me.
 ```
 
 ### Optional base URL
@@ -15,7 +15,7 @@ Read https://github.com/ZenMux/workbuddy-oauth and install and enable ZenMux Mod
 A new installation defaults to `https://zenmux.ai/api/v1`. To select another supported ZenMux endpoint, replace `<BASE_URL>` below with the HTTPS base URL supplied by ZenMux, ending in `/api/v1`. Send this prompt in place of the one above.
 
 ```text
-请阅读 https://github.com/ZenMux/workbuddy-oauth 的 README，在本机安装并启用「ZenMux 模型接入」插件。安装时使用 Base URL <BASE_URL>，执行注册脚本时通过 --base-url 参数传入这个地址。保留现有模型配置，浏览器授权由我完成。
+请阅读 https://github.com/ZenMux/workbuddy-oauth 的 README，在本机安装并启用「ZenMux」插件。安装时使用 Base URL <BASE_URL>，执行注册脚本时通过 --base-url 参数传入这个地址。保留现有模型配置，浏览器授权由我完成。
 ```
 
 The registration command is `python3 scripts/register-local.py --base-url "<BASE_URL>"`. The plugin uses it for the model list and inference, and uses the same host for OAuth token exchange and refresh. Browser authorization and the completion page stay on `zenmux.ai`. The redirect goes back to a temporary loopback listener on the same computer. The installer accepts only supported ZenMux endpoints because they receive OAuth tokens.
@@ -27,14 +27,14 @@ Upgrades preserve the selected URL. To change it, repeat the installation prompt
 **Use the GitHub source checkout for local installation.** The package `@zenmux/workbuddy-oauth` has no published npm release. The `connector/cli.json` template is for a future marketplace release.
 
 1. Use Python 3.9+ and Node.js 22.6+ with npm. On Windows, use `py -3` or `python` in place of `python3`. Clone this repository. From the checkout, run `npm ci --ignore-scripts` to install the published dependencies from the lockfile, then run `npm test`.
-2. Run `python3 scripts/register-local.py`. If the user provides a base URL in the installation prompt, pass that URL as the value of `--base-url`. The script packs this checkout into a local `.tgz`, configures WorkBuddy to install the CLI from that file, and registers **ZenMux Model Access** in the local marketplace. If this computer needs an existing SOCKS5 proxy to reach ZenMux, set `ZENMUX_WORKBUDDY_SOCKS_PROXY` for this command.
-3. In a new WorkBuddy task, click **+ → Plugins → ZenMux Model Access**. Send **连接 ZenMux**, open the authorization link and approve access in the browser. On first login, ZenMux adds the three most recently published Responses text models. You can now select one from the WorkBuddy model picker.
+2. Run `python3 scripts/register-local.py`. If the user provides a base URL in the installation prompt, pass that URL as the value of `--base-url`. The script packs this checkout into a local `.tgz`, configures WorkBuddy to install the CLI from that file, and registers **ZenMux** in the local marketplace. If this computer needs an existing SOCKS5 proxy to reach ZenMux, set `ZENMUX_WORKBUDDY_SOCKS_PROXY` for this command.
+3. In a new WorkBuddy task, click **+ → Plugins → ZenMux**. Send **连接 ZenMux**, open the authorization link and approve access in the browser. On first login, ZenMux adds the three most recently published Responses text models. You can now select one from the WorkBuddy model picker.
 
 ## Choose models inside WorkBuddy
 
-1. Open **新建任务 → ＋ → 插件 → ZenMux 模型接入** and send **选择 ZenMux 模型**. Selecting the plugin attaches it to the task. Sending the message opens the MCP App in the conversation.
-2. Search by model name or ID. Use **已选** to review your selection of up to 12 models. Click **保存到 WorkBuddy** and wait for the saved count.
-3. Reopen the conversation model picker. Your selection persists across logins. To return to automatic selection, click **恢复默认（最新 3 个）** and save. The next login or sync will use the latest catalog.
+1. Open **New Task → + → Plugins → ZenMux** and send **Choose ZenMux models** or **选择 ZenMux 模型**. Selecting the plugin attaches it to the task. Sending the message opens the MCP App in the conversation.
+2. Search by model name or ID. Use **Selected** (已选) to review your selection of up to 12 models. Click **Save to WorkBuddy** (保存到 WorkBuddy) and wait for the saved count.
+3. Reopen the conversation model picker. Your selection persists across logins. To return to automatic selection, click **Restore defaults (latest 3)** and save. The next login or sync will use the latest catalog.
 
 After a plugin upgrade, if WorkBuddy only offers the connection status tool, reopen WorkBuddy after the update finishes and start a new task. For the browser fallback, ask the plugin for **浏览器版模型设置**.
 

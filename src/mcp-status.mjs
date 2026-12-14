@@ -20,9 +20,13 @@ const statusTool = {
 };
 const modelsTool = {
   name: 'zenmux_choose_models',
-  title: '选择 ZenMux 模型',
+  title: 'ZenMux Model Settings',
   description: '选择 ZenMux 模型。Open the interactive Responses model picker in WorkBuddy and let the user choose models.',
-  inputSchema: emptyInput,
+  inputSchema: {
+    type: 'object',
+    properties: { locale: { type: 'string', enum: ['zh', 'en'], description: 'Language requested for the model picker' } },
+    additionalProperties: false,
+  },
   annotations: { readOnlyHint: true },
   _meta: { ui: { resourceUri } },
 };
@@ -67,14 +71,17 @@ async function callTool({ name, arguments: args } = {}) {
   if (name === statusTool.name) {
     return content(await connected()
       ? 'ZenMux connected. Select a ZenMux model for Responses.'
-      : 'ZenMux disconnected. Connect ZenMux Model Access in WorkBuddy.');
+      : 'ZenMux disconnected. Connect ZenMux in WorkBuddy.');
   }
   if (name === modelsTool.name) {
     const snapshot = await loadSelection(process.env);
     const ticket = openPanel(snapshot);
-    return content('在 ZenMux 模型设置卡片搜索、勾选并保存。', {
+    const locale = ['en', 'zh'].includes(args?.locale) ? args.locale : undefined;
+    const prompt = locale === 'en' ? 'Select models in the ZenMux card and save.' : '在 ZenMux 模型设置卡片搜索、勾选并保存。';
+    return content(prompt, {
       _meta: { ui: { resourceUri } },
       structuredContent: {
+        locale,
         models: snapshot.models.map(({ id, name, published }) => ({ id, name, published })),
         selected: snapshot.selected.map(model => model.id),
         defaults: selectedModels(snapshot.models).map(model => model.id),

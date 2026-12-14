@@ -158,7 +158,10 @@ for (const loginCommand of ['auth', 'login']) test(`WorkBuddy ${loginCommand} co
     const uri = tools.find(tool => tool.name === 'zenmux_choose_models')._meta.ui.resourceUri;
     assert.deepEqual(tools.find(tool => tool.name === 'zenmux_save_models')._meta.ui.visibility, ['app']);
     assert.equal((await rpc('resources/read', { uri })).contents[0].mimeType, 'text/html;profile=mcp-app');
-    const panel = (await rpc('tools/call', { name: 'zenmux_choose_models' })).structuredContent;
+    const panel = (await rpc('tools/call', {
+      name: 'zenmux_choose_models', arguments: { locale: 'en' },
+    })).structuredContent;
+    assert.equal(panel.locale, 'en');
     assert.deepEqual(panel.selected, ['openai/gpt-5']);
     assert.equal(panel.auto, false);
     assert.deepEqual(panel.defaults, ['openai/newest', 'deepseek/second', 'google/third']);

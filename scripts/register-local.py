@@ -85,7 +85,7 @@ def write_json(path, value):
 previous_cli = assets / "cli.json"
 old_env = json.loads(previous_cli.read_text(encoding="utf-8")).get("env", {}) if previous_cli.is_file() else {}
 base_url = args.base_url or zenmux_base_url(old_env.get("ZENMUX_API_BASE_URL", "https://zenmux.ai/api/v1"))
-release = "1.8"
+release = "1.10"
 version = release + ".0"
 if owner.is_file():
     previous = json.loads(owner.read_text(encoding="utf-8")).get("version", "")
@@ -133,11 +133,11 @@ write_json(owner, {
         "connectors": [{
             "id": plugin_name + ".zenmux",
             "name": "zenmux",
-            "displayName": {"zh": "ZenMux 模型接入", "en": "ZenMux Model Access"},
+            "displayName": {"zh": "ZenMux", "en": "ZenMux"},
         }],
         "setup": {"mcpServers": {"zenmux": {"preAuth": "cli"}}},
         "display": {
-            "displayName": {"zh": "ZenMux 模型接入", "en": "ZenMux Model Access"},
+            "displayName": {"zh": "ZenMux", "en": "ZenMux"},
             "description": {
                 "zh": "在聊天里说「连接 ZenMux」完成授权。默认添加最新的 Responses 模型；说「选择 ZenMux 模型」可自定义列表。",
                 "en": "Say “Connect ZenMux” in chat to authorize access. The latest Responses models are added by default. Say “Choose ZenMux models” to edit the list.",
