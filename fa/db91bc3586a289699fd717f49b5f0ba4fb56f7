@@ -1,0 +1,90 @@
+src/image-api.mjs
+  s_a947bab1dad7de::t_8b17bfc28d359a 17-49,51-53,68,239
+  s_a947bab1dad7de::t_46589eb03997a4 1-16,50,54-67,69-238,240-245
+connector/connector-meta.json
+  s_a947bab1dad7de::t_2c58f9fdf827e2 6-8,10-11,15-16
+README.md
+  s_a947bab1dad7de::t_d25199648137c8 43-44
+  s_a947bab1dad7de::t_0d3279a3dde734 3,33,41-42,45-53
+  s_a947bab1dad7de::t_c20fe606be824b 54
+src/mcp-status.mjs
+  s_a947bab1dad7de::t_2c58f9fdf827e2 5-6,15-25,59-67,91,149,154-155,158-163,166
+connector/skills/zenmux-image/SKILL.md
+  s_a947bab1dad7de::t_536479f3cf1aa0 1-12
+test/image-studio.test.mjs
+  s_a947bab1dad7de::t_62dc7c59155cc7 67,109-116,198,200,215-244
+  s_a947bab1dad7de::t_dd58ce9a25509d 162-175
+  s_a947bab1dad7de::t_baf6114968e62c 1-66,68-108,117-161,176-197,199,201-214,245
+package.json
+  s_a947bab1dad7de::t_2c58f9fdf827e2 3
+ui/image-widget.html
+  s_a947bab1dad7de::t_5baeb0b33c5ccd 1-136
+connector/cli.json
+  s_a947bab1dad7de::t_2c58f9fdf827e2 7-9
+ui/image-widget.mjs
+  s_a947bab1dad7de::t_243a79c6b51d48 16-379,401,403
+  s_a947bab1dad7de::t_22fae264fb0ce5 1-15,380-400,402,404-409
+test/image-catalog.test.mjs
+  s_a947bab1dad7de::t_fc80afbd438c8d 1-64
+src/image-results.mjs
+  s_a947bab1dad7de::t_849340b56e7115 1-69
+src/image-tools.mjs
+  s_a947bab1dad7de::t_1663880f0a0916 5,97,107-122,127,132,137,147-148,165,170,176,178-179,186,195-205,209,220,234
+  s_a947bab1dad7de::t_6b32ccc8e1b670 1-4,6-96,98-106,123,125-126,128-131,133-136,138-146,149-164,166-169,171-175,177,180-185,206-208,210-219,221-225,230-233,235
+  s_a947bab1dad7de::t_c6bdfdd24a7791 124,187-194,226-229
+ui/image-request.mjs
+  s_a947bab1dad7de::t_e2e43db1715ec8 1-38
+test/image-api.test.mjs
+  s_a947bab1dad7de::t_8b17bfc28d359a 64-65,67
+  s_a947bab1dad7de::t_fc80afbd438c8d 1-63,66,68-121
+  s_a947bab1dad7de::t_be1bb49029015b 122-138
+scripts/build-widget.mjs
+  s_a947bab1dad7de::t_2c58f9fdf827e2 7-9,11,13
+scripts/register-local.py
+  s_a947bab1dad7de::t_2c58f9fdf827e2 88,124,129,143-144,165-169
+test/connector.test.mjs
+  s_a947bab1dad7de::t_2c58f9fdf827e2 251-254
+src/image-catalog.mjs
+  s_a947bab1dad7de::t_bdc819e53e691d 1-135
+connector/skills/zenmux/SKILL.md
+  s_a947bab1dad7de::t_2c58f9fdf827e2 6-8
+package-lock.json
+  s_a947bab1dad7de::t_02fee6be399b10 3,9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "fadb91bc3586a289699fd717f49b5f0ba4fb56f7",
+  "prompts": {},
+  "sessions": {
+    "s_a947bab1dad7de": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2731c-c3c5-7f81-857b-635ebe711193",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "箕宿 <jixiu.zlw@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_0d3279a3dde734": 110,
+    "t_1663880f0a0916": 107,
+    "t_243a79c6b51d48": 107,
+    "t_2c58f9fdf827e2": 108,
+    "t_46589eb03997a4": 107,
+    "t_536479f3cf1aa0": 108,
+    "t_5baeb0b33c5ccd": 107,
+    "t_62dc7c59155cc7": 107,
+    "t_6b32ccc8e1b670": 107,
+    "t_849340b56e7115": 107,
+    "t_8b17bfc28d359a": 107,
+    "t_baf6114968e62c": 107,
+    "t_bdc819e53e691d": 107,
+    "t_be1bb49029015b": 107,
+    "t_c6bdfdd24a7791": 108,
+    "t_d25199648137c8": 114,
+    "t_dd58ce9a25509d": 114,
+    "t_e2e43db1715ec8": 107,
+    "t_fc80afbd438c8d": 107
+  }
+}
