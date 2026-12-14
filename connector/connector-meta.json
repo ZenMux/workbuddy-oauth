@@ -3,13 +3,17 @@
   "source": "zenmux-models",
   "type": "cli",
   "minWorkbuddyVersion": "5.0.0",
-  "description": "Connect ZenMux, use Responses models, and choose which models appear in WorkBuddy.",
-  "description_zh": "在聊天里说「连接 ZenMux」完成授权。默认添加最新的 Responses 模型；说「选择 ZenMux 模型」可自定义列表。",
-  "description_en": "Connect ZenMux in chat and choose which Responses models appear in WorkBuddy.",
+  "description": "Choose chat models and generate, edit or compare images with ZenMux.",
+  "description_zh": "在聊天里说「连接 ZenMux」完成授权。「选择 ZenMux 模型」管理对话模型，「用 ZenMux 画图」打开绘图卡片。",
+  "description_en": "Say “Connect ZenMux” to sign in. Use “Choose ZenMux models” for chat or “Open ZenMux Image Studio” for images.",
   "examples_zh": [
+    "选择 ZenMux 模型",
+    "用 ZenMux 画图",
     "检查 ZenMux 的连接状态"
   ],
   "examples_en": [
+    "Choose ZenMux models",
+    "Open ZenMux Image Studio",
     "Check my ZenMux connection status"
   ]
 }

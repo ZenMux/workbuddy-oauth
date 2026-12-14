@@ -2,6 +2,8 @@ import { createInterface } from 'node:readline';
 import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { createImageStudio, imageResource, imageTools } from './image-tools.mjs';
+import { readImageResource } from './image-results.mjs';
 import { maxSelected, selectedModels } from './catalog.mjs';
 import { liveGateway, loadSelection, saveSelection } from './model-selection.mjs';
 import { readOptional, stateDirectory } from './storage.mjs';
@@ -10,8 +12,17 @@ const emptyInput = { type: 'object', additionalProperties: false };
 const resourceUri = 'ui://zenmux-workbuddy/models';
 const mimeType = 'text/html;profile=mcp-app';
 const resource = { uri: resourceUri, name: 'ZenMux 模型设置', mimeType };
-const widgetFile = process.env.ZENMUX_WORKBUDDY_WIDGET_PATH
-  || new URL('../models-widget.html', import.meta.url);
+const studio = createImageStudio(process.env);
+const widgets = new Map([
+  [resource.uri, {
+    resource,
+    file: process.env.ZENMUX_WORKBUDDY_WIDGET_PATH || new URL('../models-widget.html', import.meta.url),
+  }],
+  [imageResource.uri, {
+    resource: imageResource,
+    file: process.env.ZENMUX_WORKBUDDY_IMAGE_WIDGET_PATH || new URL('../image-widget.html', import.meta.url),
+  }],
+]);
 const statusTool = {
   name: 'zenmux_connection_status',
   description: 'Check whether ZenMux OAuth and the local model gateway are ready.',
@@ -45,6 +56,15 @@ const saveTool = {
   _meta: { ui: { visibility: ['app'], resourceUri } },
 };
 
+const tools = [statusTool, modelsTool, saveTool, ...imageTools];
+
+async function readResource(uri) {
+  const widget = widgets.get(uri);
+  if (!widget) return readImageResource(process.env, uri);
+  const text = await readFile(widget.file, 'utf8');
+  return { ...widget.resource, text, _meta: { ui: { prefersBorder: true } } };
+}
+
 async function connected() {
   try {
     const credentials = await readOptional(join(stateDirectory(), 'credentials.json'));
@@ -68,6 +88,7 @@ function openPanel(snapshot) {
 function content(text, extra = {}) { return { content: [{ type: 'text', text }], ...extra }; }
 
 async function callTool({ name, arguments: args } = {}) {
+  if (imageTools.some(tool => tool.name === name)) return studio.call(name, args);
   if (name === statusTool.name) {
     return content(await connected()
       ? 'ZenMux connected. Select a ZenMux model for Responses.'
@@ -125,25 +146,24 @@ async function handle(input) {
       write({ ...base, result: {
         protocolVersion: protocols.has(requested) ? requested : '2025-03-26',
         capabilities: { tools: {}, resources: {} },
-        serverInfo: { name: 'zenmux-workbuddy', version: '0.0.6' },
+        serverInfo: { name: 'zenmux-workbuddy', version: '0.0.7' },
       } });
       break;
     }
     case 'ping': write({ ...base, result: {} }); break;
-    case 'tools/list': write({ ...base, result: { tools: [statusTool, modelsTool, saveTool] } }); break;
-    case 'resources/list': write({ ...base, result: { resources: [resource] } }); break;
+    case 'tools/list': write({ ...base, result: { tools } }); break;
+    case 'resources/list': write({ ...base, result: { resources: [resource, imageResource] } }); break;
     case 'resources/read':
-      if (message.params?.uri !== resourceUri) {
-        write({ ...base, error: { code: -32602, message: 'Unknown resource' } });
-        break;
-      }
       try {
-        const text = await readFile(widgetFile, 'utf8');
-        write({ ...base, result: { contents: [{ ...resource, text, _meta: { ui: { prefersBorder: true } } }] } });
-      } catch { write({ ...base, error: { code: -32603, message: 'Model settings widget is not installed' } }); }
+        const result = await readResource(message.params?.uri);
+        if (result) write({ ...base, result: { contents: [result] } });
+        else write({ ...base, error: { code: -32002, message: 'Resource not found or expired' } });
+      } catch {
+        write({ ...base, error: { code: -32603, message: 'Unable to read the ZenMux resource' } });
+      }
       break;
     case 'tools/call':
-      if (![statusTool.name, modelsTool.name, saveTool.name].includes(message.params?.name)) {
+      if (!tools.some(tool => tool.name === message.params?.name)) {
         write({ ...base, error: { code: -32602, message: 'Unknown tool' } });
         break;
       }

@@ -1,6 +1,6 @@
 # ZenMux
 
-Prototype for a WorkBuddy-managed CLI connector. Users install the connector and authorize ZenMux in WorkBuddy. The connector runs OAuth PKCE, adds the three newest text models with confirmed Responses support to WorkBuddy's model configuration, and forwards Responses requests through an authenticated loopback gateway. Only the local gateway key is written to WorkBuddy's model file. OAuth tokens stay in the connector's private state directory. Upstream requests carry `X-Title: workbuddy`.
+Use ZenMux in WorkBuddy to choose chat models, generate and edit images, or compare images from different models. Both skills use the same ZenMux sign-in. Image Studio has its own model picker and default, so you can draw without switching chat models.
 
 ## Install from WorkBuddy
 
@@ -30,13 +30,27 @@ Upgrades preserve the selected URL. To change it, repeat the installation prompt
 2. Run `python3 scripts/register-local.py`. If the user provides a base URL in the installation prompt, pass that URL as the value of `--base-url`. The script packs this checkout into a local `.tgz`, configures WorkBuddy to install the CLI from that file, and registers **ZenMux** in the local marketplace. If this computer needs an existing SOCKS5 proxy to reach ZenMux, set `ZENMUX_WORKBUDDY_SOCKS_PROXY` for this command.
 3. In a new WorkBuddy task, click **+ → Plugins → ZenMux**. Send **连接 ZenMux**, open the authorization link and approve access in the browser. On first login, ZenMux adds the three most recently published Responses text models. You can now select one from the WorkBuddy model picker.
 
-## Choose models inside WorkBuddy
+## Choose chat models inside WorkBuddy
 
 1. Open **New Task → + → Plugins → ZenMux** and send **Choose ZenMux models** or **选择 ZenMux 模型**. Selecting the plugin attaches it to the task. Sending the message opens the MCP App in the conversation.
 2. Search by model name or ID. Use **Selected** (已选) to review your selection of up to 12 models. Click **Save to WorkBuddy** (保存到 WorkBuddy) and wait for the saved count.
 3. Reopen the conversation model picker. Your selection persists across logins. To return to automatic selection, click **Restore defaults (latest 3)** and save. The next login or sync will use the latest catalog.
 
 After a plugin upgrade, if WorkBuddy only offers the connection status tool, reopen WorkBuddy after the update finishes and start a new task. For the browser fallback, ask the plugin for **浏览器版模型设置**.
+
+## Generate and edit images
+
+1. In a new task, select **+ → Plugins → ZenMux** and send **用 ZenMux 画图** or **Open ZenMux Image Studio**. You can also say “用 ZenMux 画一只纸船” to prefill the description. The `zenmux-image` skill opens a card in the conversation. Opening the card does not generate an image.
+2. The card preselects the newest available text-to-image model unless you saved a default or requested a specific model. Click the model name to search by name or ID. Choose **Set as default** to remember your preferred image model on this computer. The size, aspect ratio and quality controls depend on the model.
+3. For an edit, click **Add reference** and choose a PNG, JPEG or WebP file up to 8 MiB. Describe what should change. To compare results with the same prompt and reference, click **Compare models**. You can use up to three models and request up to four images in total.
+4. Check the total and click **Generate**. ZenMux bills each model according to its rates and usage. **Generate again** starts a new billable request. If a connection drops, check usage before retrying.
+5. Click **Download** to keep an image or **Use as reference** to edit it in the same card. Download results before leaving the card. The plugin keeps temporary result files for five minutes after generation and cleans up leftover files the next time the studio opens.
+
+If the card expires, open a new one. If the image skill is missing after upgrading, let any active tasks finish, reopen WorkBuddy and start a new task with ZenMux selected.
+
+## How the plugin connects
+
+The connector uses OAuth PKCE and forwards chat requests through an authenticated loopback gateway. Only the local gateway key is written to WorkBuddy's model file. OAuth tokens stay in the connector's private state directory. Image Studio sends prompts and optional reference images to the selected ZenMux image endpoints when you click **Generate**. Inference requests carry `X-Title: workbuddy`.
 
 The installer locates the bundled `plugin-creator` in the active WorkBuddy profile. macOS has been tested end to end. Windows and Linux have platform-specific startup commands and still need desktop verification. The helper adds a plugin to the local marketplace and does not start OAuth or send a model request. Chat authorization uses the bundled ZenMux skill. Model inference uses WorkBuddy’s native Responses requests through the local gateway. Existing WorkBuddy API-key configurations are kept. The plugin currently requires a running local gateway to answer model requests.
 

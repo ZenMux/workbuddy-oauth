@@ -85,7 +85,7 @@ def write_json(path, value):
 previous_cli = assets / "cli.json"
 old_env = json.loads(previous_cli.read_text(encoding="utf-8")).get("env", {}) if previous_cli.is_file() else {}
 base_url = args.base_url or zenmux_base_url(old_env.get("ZENMUX_API_BASE_URL", "https://zenmux.ai/api/v1"))
-release = "1.10"
+release = "1.11"
 version = release + ".0"
 if owner.is_file():
     previous = json.loads(owner.read_text(encoding="utf-8")).get("version", "")
@@ -121,11 +121,12 @@ shutil.copytree(source / "connector" / "skills", plugin / "skills", dirs_exist_o
 (assets / "assets").mkdir(exist_ok=True)
 shutil.copyfile(source / "connector" / "icon.svg", assets / "assets" / "icon.svg")
 
+metadata = json.loads((source / "connector" / "connector-meta.json").read_text(encoding="utf-8"))
 write_json(owner, {
     "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
     "name": plugin_name,
     "version": version,
-    "description": "在聊天里说「连接 ZenMux」完成授权。默认添加最新的 Responses 模型；说「选择 ZenMux 模型」可自定义列表。",
+    "description": metadata["description_zh"],
     "author": {"name": "ZenMux"},
     "homepage": "https://zenmux.ai",
     "extensions": {"ai.workbuddy": {
@@ -139,8 +140,8 @@ write_json(owner, {
         "display": {
             "displayName": {"zh": "ZenMux", "en": "ZenMux"},
             "description": {
-                "zh": "在聊天里说「连接 ZenMux」完成授权。默认添加最新的 Responses 模型；说「选择 ZenMux 模型」可自定义列表。",
-                "en": "Say “Connect ZenMux” in chat to authorize access. The latest Responses models are added by default. Say “Choose ZenMux models” to edit the list.",
+                "zh": metadata["description_zh"],
+                "en": metadata["description_en"],
             },
         },
     }},
@@ -161,7 +162,11 @@ if config != Path.home() / ".workbuddy":
 if proxy := os.environ.get("ZENMUX_WORKBUDDY_SOCKS_PROXY", old_env.get("ZENMUX_WORKBUDDY_SOCKS_PROXY")):
     cli["env"]["ZENMUX_WORKBUDDY_SOCKS_PROXY"] = proxy
 write_json(assets / "cli.json", cli)
-subprocess.run(["node", str(source / "scripts" / "build-widget.mjs"), str(runtime / "models-widget.html")], cwd=source, check=True)
+for widget in ("models", "image"):
+    subprocess.run(
+        ["node", str(source / "scripts" / "build-widget.mjs"), str(runtime / f"{widget}-widget.html"), widget],
+        cwd=source, check=True,
+    )
 mcp_env = dict(cli["env"])
 del mcp_env["ZENMUX_WORKBUDDY_ARCHIVE"]
 write_json(plugin / "mcp.json", {
