@@ -11,7 +11,7 @@ import { promisify } from 'node:util';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { configureModels, modelPrefix } from '../src/models.mjs';
-import { gatewayRoutes } from '../src/gateway.mjs';
+import { gatewayRoutes, startGateway } from '../src/gateway.mjs';
 import { getAccessToken, oauthConfig, oauthLogin } from '../src/oauth.mjs';
 
 const oauthModel = modelPrefix + 'openai/gpt-5';
@@ -198,7 +198,10 @@ for (const loginCommand of ['auth', 'login']) test(`WorkBuddy ${loginCommand} co
   assert.equal((await fetch(model.url, { method: 'POST' })).status, 401);
   const response = await fetch(model.url, {
     method: 'POST',
-    headers: { authorization: 'Bearer ' + model.apiKey, 'content-type': 'application/json' },
+    headers: {
+      authorization: 'Bearer ' + model.apiKey, 'content-type': 'application/json',
+      'X-Conversation-ID': 'wb-chat-123',
+    },
     body: JSON.stringify({ model: model.id, input: 'Reply OK', stream: true }),
   });
   assert.equal(response.status, 200);
@@ -209,12 +212,54 @@ for (const loginCommand of ['auth', 'login']) test(`WorkBuddy ${loginCommand} co
   assert.equal(new URLSearchParams(refresh.data).get('refresh_token'), 'mock-refresh-1');
   assert.equal(inference.headers.authorization, 'Bearer mock-access-2');
   assert.equal(inference.headers['x-title'], 'workbuddy');
+  assert.equal(inference.headers['x-zenmux-session-id'], 'wb-chat-123');
+  assert.equal(inference.headers['x-conversation-id'], undefined);
+  for (const request of requests.filter(row => row !== inference)) {
+    assert.equal(request.headers['x-zenmux-session-id'], undefined);
+  }
   assert.equal(JSON.parse(inference.data).model, 'openai/gpt-5');
 
   await run('logout');
   assert.equal(new URLSearchParams(requests.find(row => row.path === '/oauth/revoke').data).get('token'), 'mock-refresh-2');
   await assert.rejects(run('status'), { code: 1 });
   assert.deepEqual(JSON.parse(await readFile(modelPath, 'utf8')), { models: [previous], availableModels: [previous.id], extra: true });
+});
+
+test('chat routes use the WorkBuddy conversation ID and isolate sessions across requests', async t => {
+  const gateway = await startGateway({}, {
+    getAccessToken: async () => ({ accessToken: 'test-token' }),
+    fetch: async (url, options) => Response.json(options.headers),
+  });
+  t.after(() => gateway.close());
+  const id = 'd4bb5cb2-6c0e-413b-9361-7350c2a5c7df';
+  const requests = [
+    ['responses', { 'X-Conversation-ID': id }, id],
+    ['chat/completions', { 'x-conversation-id': id }, id],
+    ['responses', { 'x-Conversation-Id': 'next', 'X-ZenMux-Session-Id': 'old' }, 'next'],
+    ['responses', { 'X-ZenMux-Session-Id': 'legacy' }, 'legacy'],
+    ['responses', { 'X-Conversation-ID': 'a'.repeat(128) }, 'a'.repeat(128)],
+    ['responses', { 'X-Conversation-ID': 'a'.repeat(129) }, undefined],
+    ['responses', { 'X-Conversation-ID': '   ' }, undefined],
+    ['responses', { 'X-Conversation-ID': 'first, second' }, undefined],
+    ['responses', {}, undefined],
+  ];
+  await Promise.all(requests.map(async ([route, incoming, expected], index) => {
+    const response = await fetch(gateway.openai + '/' + route, {
+      method: 'POST', headers: {
+        authorization: 'Bearer ' + gateway.key, 'content-type': 'application/json',
+        'X-Conversation-Request-ID': 'request-' + index, 'X-Conversation-Message-ID': 'message-' + index,
+        'X-Session-ID': 'not-a-conversation', ...incoming,
+      },
+      body: JSON.stringify({ model: oauthModel }),
+    });
+    assert.equal(response.status, 200);
+    const headers = new Headers(await response.json());
+    assert.equal(headers.get('x-title'), 'workbuddy');
+    assert.equal(headers.get('x-zenmux-session-id'), expected ?? null);
+    for (const header of ['X-Conversation-ID', 'X-Conversation-Request-ID', 'X-Conversation-Message-ID', 'X-Session-ID']) {
+      assert.equal(headers.has(header), false);
+    }
+  }));
 });
 
 test('configuration refuses to overwrite an unmanaged entry using the OAuth model ID', async t => {

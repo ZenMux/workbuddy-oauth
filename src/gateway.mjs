@@ -6,6 +6,14 @@ import { getAccessToken, expireAccessToken } from './oauth.mjs';
 import { createOAuthTransport } from './oauth-network.mjs';
 import { modelPrefix } from './models.mjs';
 
+// Keep conversation IDs intact. A truncated ID or a list of duplicate
+// headers could incorrectly group requests from unrelated conversations.
+function sessionId(value) {
+  if (typeof value !== 'string') return;
+  const id = value.trim();
+  if (id && id.length <= 128 && !id.includes(',') && /^[!-~]+$/.test(id)) return id;
+}
+
 function endpoint(value) {
   let url;
   try { url = new URL(value); } catch { throw new Error('Invalid ZenMux API base URL.'); }
@@ -87,7 +95,9 @@ export async function startGateway(env = process.env, options = {}) {
       }
       if(url.pathname==='/v1/chat/completions'&&imageModels.size){let model;try{model=JSON.parse(Buffer.concat(chunks).toString('utf8')).model;}catch{}if(imageModels.has(model)){fail(400,'This model uses /v1/images/generations or /v1/images/edits.');return;}}
       const headers = { 'X-Title': 'workbuddy' };
-      for (const name of ['content-type', 'accept', 'anthropic-version', 'anthropic-beta', 'openai-beta', 'x-zenmux-session-id']) {
+      const conversation = sessionId(req.headers['x-conversation-id']) ?? sessionId(req.headers['x-zenmux-session-id']);
+      if (conversation) headers['x-zenmux-session-id'] = conversation;
+      for (const name of ['content-type', 'accept', 'anthropic-version', 'anthropic-beta', 'openai-beta']) {
         if (typeof req.headers[name] === 'string') headers[name] = req.headers[name];
       }
       let request;

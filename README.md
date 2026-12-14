@@ -67,6 +67,8 @@ WorkBuddy 会按[安装步骤](#installation-steps-for-workbuddy)从源码构建
 - 如果只想保留手动配置，取消全部勾选后保存。插件会移除自己管理的对话模型，保留手动添加的模型和登录状态。
 - 如果卡片打不开，发送 `打开浏览器版模型设置`，用回复里的本机链接选模。
 
+对话请求带有 `X-Title: workbuddy`。当 WorkBuddy 提供 `X-Conversation-ID` 时，本机网关会把它的值写入 `x-zenmux-session-id`，供 ZenMux 关联同一对话中的请求。
+
 ### 在聊天里用 ZenMux ImageGen
 
 选中 **＋ → 插件 → ZenMux** 后，直接描述画面即可。生成和编辑都在对话中完成。只有设置默认图片模型时才会打开选模卡片，切换图片模型不会改变当前对话模型。
@@ -228,6 +230,8 @@ Check that the expected version is enabled in WorkBuddy. Registration alone does
 | `~/Pictures/ZenMux/` | Generated files. Task status is temporary. Keep the file path if you want to reuse a result. |
 
 The plugin uses [OAuth with PKCE](docs/oauth-client-registration.json). The browser returns to a temporary loopback listener on the same device. For chat, WorkBuddy sends Responses requests to an authenticated local gateway that forwards them to ZenMux. The gateway must be running for those models to respond. ImageGen sends the prompt and any selected reference directly to the ZenMux image API. Both use `X-Title: workbuddy` for inference.
+
+For chat requests, the local gateway maps WorkBuddy’s `X-Conversation-ID` to `x-zenmux-session-id` so ZenMux can group requests from the same conversation. If WorkBuddy omits it, the gateway preserves an existing ZenMux session header. It never substitutes a message or request ID.
 
 <details>
 <summary>Developer notes · CLI and isolated testing</summary>

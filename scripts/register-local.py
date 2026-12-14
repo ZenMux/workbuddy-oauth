@@ -85,7 +85,7 @@ def write_json(path, value):
 previous_cli = assets / "cli.json"
 old_env = json.loads(previous_cli.read_text(encoding="utf-8")).get("env", {}) if previous_cli.is_file() else {}
 base_url = args.base_url or zenmux_base_url(old_env.get("ZENMUX_API_BASE_URL", "https://zenmux.ai/api/v1"))
-release = "1.13"
+release = "1.14"
 version = release + ".0"
 if owner.is_file():
     previous = json.loads(owner.read_text(encoding="utf-8")).get("version", "")
