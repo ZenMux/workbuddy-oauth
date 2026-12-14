@@ -1,11 +1,10 @@
 import { createInterface } from 'node:readline';
 import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import { createImageTools, imageResource, imageTools } from './image-tools.mjs';
 import { maxSelected, selectedModels } from './catalog.mjs';
-import { liveGateway, loadSelection, saveSelection } from './model-selection.mjs';
-import { readOptional, stateDirectory } from './storage.mjs';
+import { loadSelection, saveSelection } from './model-selection.mjs';
+import { ensureGateway, monitorGateway } from './gateway-recovery.mjs';
 
 const emptyInput = { type: 'object', additionalProperties: false };
 const resourceUri = 'ui://zenmux-workbuddy/models';
@@ -24,9 +23,9 @@ const widgets = new Map([
 ]);
 const statusTool = {
   name: 'zenmux_connection_status',
-  description: 'Check whether ZenMux OAuth and the local model gateway are ready.',
+  description: 'Check the ZenMux connection and restore a stopped local gateway using the saved login.',
   inputSchema: emptyInput,
-  annotations: { readOnlyHint: true },
+  annotations: { destructiveHint: false, openWorldHint: false },
 };
 const modelsTool = {
   name: 'zenmux_choose_models',
@@ -64,14 +63,7 @@ async function readResource(uri) {
   return { ...widget.resource, text, _meta: { ui: { prefersBorder: true } } };
 }
 
-async function connected() {
-  try {
-    const credentials = await readOptional(join(stateDirectory(), 'credentials.json'));
-    if (!credentials || credentials.refresh_state || !credentials.refresh_token ||
-        credentials.client_id !== process.env.ZENMUX_WORKBUDDY_CLIENT_ID) return false;
-    return !!await liveGateway(process.env);
-  } catch { return false; }
-}
+let stopMonitoring;
 
 const panels = new Map();
 function openPanel(snapshot) {
@@ -89,7 +81,7 @@ function content(text, extra = {}) { return { content: [{ type: 'text', text }],
 async function callTool({ name, arguments: args, _meta } = {}) {
   if (imageTools.some(tool => tool.name === name)) return imageService.call(name, args, _meta);
   if (name === statusTool.name) {
-    return content(await connected()
+    return content(await ensureGateway(process.env)
       ? 'ZenMux connected. Select a ZenMux model for Responses.'
       : 'ZenMux disconnected. Connect ZenMux in WorkBuddy.');
   }
@@ -141,11 +133,12 @@ async function handle(input) {
   const base = { jsonrpc: '2.0', id: message.id };
   switch (message.method) {
     case 'initialize': {
+      stopMonitoring ??= monitorGateway(process.env);
       const requested = message.params?.protocolVersion;
       write({ ...base, result: {
         protocolVersion: protocols.has(requested) ? requested : '2025-03-26',
         capabilities: { tools: {}, resources: {} },
-        serverInfo: { name: 'zenmux-workbuddy', version: '0.0.7' },
+        serverInfo: { name: 'zenmux-workbuddy', version: '0.0.8' },
       } });
       break;
     }
@@ -183,3 +176,4 @@ async function handle(input) {
 for await (const line of createInterface({ input: process.stdin, crlfDelay: Infinity })) {
   if (line.trim()) await handle(line);
 }
+stopMonitoring?.();

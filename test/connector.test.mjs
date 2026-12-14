@@ -272,7 +272,7 @@ test('configuration refuses to overwrite an unmanaged entry using the OAuth mode
   assert.equal(await readFile(path, 'utf8'), original);
 });
 
-test('status connector advertises a read-only tool and reports disconnected without credentials', async t => {
+test('status connector reports disconnected without credentials and never starts login', async t => {
   const tmp = await mkdtemp(join(tmpdir(), 'zenmux-workbuddy-mcp-'));
   t.after(() => rm(tmp, { recursive: true, force: true }));
   const cli = fileURLToPath(new URL('../src/mcp-status.mjs', import.meta.url));

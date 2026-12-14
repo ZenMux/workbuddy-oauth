@@ -96,11 +96,13 @@ WorkBuddy 会按[安装步骤](#installation-steps-for-workbuddy)从源码构建
 | --- | --- |
 | 安装成功但没有模型 | 注册和授权是两步。用已有的聊天模型发送 `查看 ZenMux 连接状态`。未连接时发送 `连接 ZenMux`，完成授权后重新打开模型选择器。 |
 | 供应商列表搜不到 ZenMux | 插件把模型写入 **自定义模型**。直接在对话的模型选择器中找 `ZenMux ·`。 |
-| 出现 `127.0.0.1` 或重启电脑后连接失败 | 本机地址是插件管理的网关，请保留。先切到可用的聊天模型，发送 `连接 ZenMux` 恢复连接。 |
+| 出现 `127.0.0.1` 或重启电脑后连接失败 | 请保留本机网关地址。先发送 `查看 ZenMux 连接状态` 触发检查。如果当前模型不可用，先切换到其他可用模型。需要重新授权时再发送 `连接 ZenMux`。 |
 | 保存遇到冲突或卡片过期 | 重新发送选模请求，在新卡片里保存，避免覆盖其他窗口中的修改。 |
 | 图片仍在生成或部分失败 | 发送 `只查询上一次 ZenMux 绘图任务的状态，不要重新生成`。先检查本机目录和 [ZenMux 用量记录](https://zenmux.ai/settings/activity)，避免重复扣费。 |
 
-卸载前，在 **ZenMux 插件详情 → 连接器 → …** 中断开连接。插件会尝试撤销授权、停止本机网关并移除自己管理的对话模型。手动添加的模型和选模偏好会保留。如果提示仅在本机断开，请在 ZenMux 账号中撤销授权。
+**网关自动恢复**。插件在会话开始、连接器检查状态和 MCP 初始化时检查本机网关。MCP 连接存续期间，正常每 15 秒检查一次，连续失败时会延长间隔。已有登录状态可用时，插件会尝试在原端口恢复服务。端口被占用时，插件只更新自己管理的模型地址和本机密钥。检查不会打开登录页或自动重发失败的对话。
+
+卸载前，在 **ZenMux 插件详情 → 连接器 → …** 中断开连接。插件会尝试撤销授权、停止本机网关并移除自己管理的对话模型。手动添加的模型和选模偏好会保留。主动断开后不会自动重连。如果提示仅在本机断开，请在 ZenMux 账号中撤销授权。
 
 授权链接和回调地址仅供本人在本机使用。排错时请勿在聊天或 GitHub Issue 中粘贴这些链接、令牌或完整的 `models.json`。
 
@@ -188,11 +190,13 @@ To upgrade, send `Update ZenMux from the latest README at https://github.com/Zen
 | --- | --- |
 | Installation completed but models are missing | Send `Check ZenMux connection status` with a working chat model. If disconnected, send `Connect ZenMux`, authorize and reopen the picker. |
 | ZenMux is missing from the provider list | Look for `ZenMux ·` under **Custom Models** in the conversation model picker. |
-| The endpoint starts with `127.0.0.1` or requests fail after a reboot | Keep the local gateway address. Switch to a working chat model and send `Connect ZenMux` to reconnect. |
+| The endpoint starts with `127.0.0.1` or requests fail after a reboot | Keep the local address. Switch to a working chat model if necessary and send `Check ZenMux connection status`. Use `Connect ZenMux` if a fresh sign-in is needed. |
 | A selection expired or was changed elsewhere | Open a fresh model picker and save again. |
 | An image is pending or a comparison only partly succeeded | Ask `Check my last ZenMux image task without generating again.` Check the output folder and [ZenMux activity](https://zenmux.ai/settings/activity) before retrying. |
 
-Before uninstalling, use the disconnect action under **ZenMux → Connectors → …**. The plugin attempts to revoke the grant, stops its local gateway and removes its managed chat models. Manual models and saved preferences remain. If the plugin reports a local-only disconnect, revoke access in your ZenMux account.
+**Automatic recovery** runs at session start, on connector status checks and at MCP initialization. While the MCP connection is active, the plugin checks every 15 seconds and backs off after failures. With a saved sign-in, it tries to restore the local gateway on the same port. If the port is taken, only the plugin-managed model endpoints and local keys change. Checks never open the browser or replay failed chat requests.
+
+Before uninstalling, use the disconnect action under **ZenMux → Connectors → …**. The plugin attempts to revoke the grant, stops its local gateway and removes its managed chat models. Manual models and saved preferences remain. Automatic recovery stops after sign-out. If the plugin reports a local-only disconnect, revoke access in your ZenMux account.
 
 Keep authorization links and callback URLs private. When reporting a problem, leave these links, tokens and the contents of `models.json` out of chat and GitHub issues.
 
@@ -240,7 +244,7 @@ The [bundled helper](connector/skills/zenmux/scripts/authorize.py) reads the ins
 
 | CLI command | Behavior |
 | --- | --- |
-| `node src/cli.mjs status` | Check the local sign-in and gateway. A disconnected state returns exit code 1. |
+| `node src/cli.mjs status` | Check the saved sign-in and restart a stopped local gateway if possible. Exit code 1 means disconnected. |
 | `node src/cli.mjs login` | Return a link if a new connection is needed. |
 | `node src/cli.mjs auth` | Start authorization and wait for completion. |
 | `node src/cli.mjs models` | Open the browser-based chat model picker through a local URL. |

@@ -11,6 +11,6 @@ When the user asks to connect or authorize ZenMux, run the bundled `scripts/auth
 
 - If it prints an HTTPS authorization URL, present it as a clickable **授权 ZenMux** link in the conversation. The user opens it on this computer within five minutes and approves the request in their browser. Do not ask them to paste the callback URL or any credentials back into the conversation.
 - If it prints `ZenMux connected`, tell the user to select a **ZenMux** model in WorkBuddy's model picker. After authorizing, reopen the picker if it was open during setup.
-- For a status-only request, use the `zenmux_connection_status` tool if already available or run the bundled helper with `status`. Do not initiate login on a status-only request.
+- For a status check, use `zenmux_connection_status` or run the bundled helper with `status`. The check can restart a stopped local gateway using the saved login. Do not initiate browser authorization on a status-only request.
 - If the user asks where to find the plugin, direct them to **发现 → 插件 → 我的 → ZenMux**. In a new task, **＋ → 插件 → ZenMux** attaches the plugin to the conversation.
 - Report errors without reading credential files or modifying the user's existing model choices.

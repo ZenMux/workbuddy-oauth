@@ -3,30 +3,17 @@ import { fork } from 'node:child_process';
 import { unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { configureModels } from './models.mjs';
+import { configureModels, repointModels } from './models.mjs';
 import { apiBaseUrl, defaultApiBaseUrl, startGateway } from './gateway.mjs';
 import { loadCatalog, selectedModels } from './catalog.mjs';
 import { startModelSettings } from './model-settings.mjs';
-import { liveGateway as getLiveGateway } from './model-selection.mjs';
+import { contactGateway, ensureGateway, liveGateway, recoveryTarget } from './gateway-recovery.mjs';
 import { locked, oauthConfig, oauthLogin, oauthLogout, oauthStatus } from './oauth.mjs';
 import { atomicJson, readOptional, stateDirectory } from './storage.mjs';
 
 const env = process.env;
 const recordFile = join(stateDirectory(env), 'gateway.json');
 const selectionFile = join(stateDirectory(env), 'models-selection.json');
-
-async function contact(record, name, method = 'GET') {
-  if (!record || !/^http:\/\/127\.0\.0\.1:[0-9]+$/.test(record.origin) ||
-      typeof record.key !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(record.key)) return false;
-  try {
-    return (await fetch(record.origin + '/_workbuddy/' + name, {
-      method, headers: { authorization: 'Bearer ' + record.key },
-      signal: AbortSignal.timeout(1500), redirect: 'error',
-    })).status === 204;
-  } catch { return false; }
-}
-
-const liveGateway = () => getLiveGateway(env);
 
 async function syncModels(gateway) {
   const catalog = await loadCatalog(env);
@@ -35,7 +22,9 @@ async function syncModels(gateway) {
 }
 
 async function daemon(mode) {
-  const previous = await readOptional(recordFile);
+  const recovering = mode === 'recover';
+  const previous = recovering ? await recoveryTarget(env) : await readOptional(recordFile);
+  if (recovering && !previous) return;
   const apiBase = apiBaseUrl(env);
   const switching = previous && (previous.apiBase ?? defaultApiBaseUrl) !== apiBase;
   async function notifyReady() {
@@ -54,39 +43,53 @@ async function daemon(mode) {
         });
       }),
     });
-    if (!switching && await contact(previous, 'health')) {
+    if (!switching && await contactGateway(previous)) {
       await syncModels(previous);
       await notifyReady();
       return;
     }
   } else {
-    if (!(await oauthStatus(env)).signedIn) throw new Error('Sign in through the WorkBuddy connector first.');
-    if (!switching && await contact(previous, 'health')) return;
+    if (!recovering && !(await oauthStatus(env)).signedIn) throw new Error('Sign in through the WorkBuddy connector first.');
+    if (!switching && await contactGateway(previous)) {
+      if (recovering && previous.fromModels) {
+        await atomicJson(recordFile, { origin: previous.origin, key: previous.key, apiBase });
+      }
+      await notifyReady();
+      return;
+    }
   }
   let gateway;
   let stopping = false;
+  // Keep the endpoint for the next launch. Only logout clears the record.
   async function stop() {
     if (stopping) return;
     stopping = true;
     await gateway?.close();
-    if ((await readOptional(recordFile))?.key === gateway?.key) {
-      await unlink(recordFile).catch(error => { if (error.code !== 'ENOENT') throw error; });
-    }
   }
   const priorPort = previous && !switching && /^http:\/\/127\.0\.0\.1:[0-9]+$/.test(previous.origin)
     ? Number(new URL(previous.origin).port) : undefined;
-  gateway = await startGateway(env, {
-    port: priorPort,
-    key: switching ? undefined : previous?.key,
-    onStop: () => { void stop(); },
-  });
+  const onStop = () => { void stop(); };
+  try {
+    gateway = await startGateway(env, { port: priorPort, key: switching ? undefined : previous?.key, onStop });
+  } catch (error) {
+    if (!recovering || error.code !== 'EADDRINUSE') throw error;
+    // Never terminate the process occupying the old port, or reuse its key.
+    gateway = await startGateway(env, { onStop });
+  }
   process.once('SIGTERM', () => { void stop(); });
   process.once('SIGINT', () => { void stop(); });
   try {
-    const record = { origin: gateway.origin, key: gateway.key, apiBase };
-    await syncModels(record);
-    await atomicJson(recordFile, record);
-    if (switching) await contact(previous, 'stop', 'POST');
+    const record = { origin: gateway.origin, key: gateway.key, apiBase, pid: process.pid };
+    const repoint = recovering && record.origin !== previous.origin;
+    if (repoint) await repointModels(env, previous, record);
+    if (!recovering) await syncModels(record);
+    try {
+      await atomicJson(recordFile, record);
+    } catch (error) {
+      if (repoint) await repointModels(env, record, previous);
+      throw error;
+    }
+    if (switching) await contactGateway(previous, 'stop');
     await notifyReady();
   } catch (error) {
     await stop();
@@ -142,35 +145,37 @@ const command = process.argv[2];
 try {
   if (command === 'auth') await startAuth();
   else if (command === 'login') {
-    if ((await oauthStatus(env)).signedIn && await liveGateway()) {
+    if (await ensureGateway(env)) {
       console.log('ZenMux connected');
     } else {
       await startAuth({ linkOnly: true });
     }
   }
   else if (command === 'models') {
+    await ensureGateway(env);
     await startAuth({ linkOnly: true, settings: true });
   } else if (command === 'sync') {
+    await ensureGateway(env);
     await locked(oauthConfig(env), async () => {
-      const gateway = await liveGateway();
+      const gateway = await liveGateway(env);
       if (!gateway) throw new Error('请先连接 ZenMux。');
       await syncModels(gateway);
       console.log('WorkBuddy 模型已更新。');
     }, 'lifecycle.lock');
   } else if (command === 'status') {
-    const status = await oauthStatus(env);
-    if (status.signedIn && await liveGateway()) console.log('ZenMux connected');
+    if (await ensureGateway(env)) console.log('ZenMux connected');
     else { console.log('ZenMux disconnected'); process.exitCode = 1; }
   } else if (command === 'logout') await locked(oauthConfig(env), async () => {
     const record = await readOptional(recordFile);
     const result = await oauthLogout(env);
-    if (record) await contact(record, 'stop', 'POST');
+    if (record) await contactGateway(record, 'stop');
+    await unlink(recordFile).catch(error => { if (error.code !== 'ENOENT') throw error; });
     await configureModels(env, null);
     console.log(result.revoked ? 'ZenMux disconnected' : 'ZenMux disconnected locally; revoke the grant in your ZenMux account.');
   }, 'lifecycle.lock');
   else if (command === '_daemon' && process.argv[3] === 'models') {
     try {
-      await startModelSettings(env, liveGateway, url => new Promise((resolve, reject) => {
+      await startModelSettings(env, () => liveGateway(env), url => new Promise((resolve, reject) => {
         process.send({ url }, error => {
           if (error) { reject(error); return; }
           if (process.connected) process.disconnect();

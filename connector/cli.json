@@ -4,9 +4,9 @@
     "version": ">=22.6.0"
   },
   "init": {
-    "darwin": "npm install -g @zenmux/workbuddy-oauth@0.0.7",
-    "linux": "npm install -g @zenmux/workbuddy-oauth@0.0.7",
-    "win32": "npm install -g @zenmux/workbuddy-oauth@0.0.7"
+    "darwin": "npm install -g @zenmux/workbuddy-oauth@0.0.8",
+    "linux": "npm install -g @zenmux/workbuddy-oauth@0.0.8",
+    "win32": "npm install -g @zenmux/workbuddy-oauth@0.0.8"
   },
   "auth": {
     "darwin": "zenmux-workbuddy auth",

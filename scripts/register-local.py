@@ -85,7 +85,7 @@ def write_json(path, value):
 previous_cli = assets / "cli.json"
 old_env = json.loads(previous_cli.read_text(encoding="utf-8")).get("env", {}) if previous_cli.is_file() else {}
 base_url = args.base_url or zenmux_base_url(old_env.get("ZENMUX_API_BASE_URL", "https://zenmux.ai/api/v1"))
-release = "1.14"
+release = "1.15"
 version = release + ".0"
 if owner.is_file():
     previous = json.loads(owner.read_text(encoding="utf-8")).get("version", "")
@@ -151,6 +151,14 @@ cli["env"]["ZENMUX_API_BASE_URL"] = base_url
 cli["env"]["ZENMUX_WORKBUDDY_OAUTH_BROWSER_ORIGIN"] = "https://zenmux.ai"
 cli["env"]["ZENMUX_WORKBUDDY_OAUTH_ORIGIN"] = "https://zenmux.ai"
 cli["env"]["ZENMUX_WORKBUDDY_ARCHIVE"] = str(archive)
+# WorkBuddy probes the CLI before starting MCP. Always use this plugin's
+# bundled status check, even when a previous global CLI is still on PATH.
+cli["env"]["ZENMUX_WORKBUDDY_CLI"] = str(runtime / "src" / "cli.mjs")
+cli["status"] = {
+    "darwin": 'node "$ZENMUX_WORKBUDDY_CLI" status',
+    "linux": 'node "$ZENMUX_WORKBUDDY_CLI" status',
+    "win32": 'node "%ZENMUX_WORKBUDDY_CLI%" status',
+}
 install = 'npm install -g --ignore-scripts "$ZENMUX_WORKBUDDY_ARCHIVE"'
 cli["init"] = {
     "darwin": install,
@@ -162,6 +170,13 @@ if config != Path.home() / ".workbuddy":
 if proxy := os.environ.get("ZENMUX_WORKBUDDY_SOCKS_PROXY", old_env.get("ZENMUX_WORKBUDDY_SOCKS_PROXY")):
     cli["env"]["ZENMUX_WORKBUDDY_SOCKS_PROXY"] = proxy
 write_json(assets / "cli.json", cli)
+write_json(plugin / "hooks" / "hooks.json", {
+    "hooks": {"SessionStart": [{"hooks": [{
+        "type": "command",
+        "command": 'node "${CODEBUDDY_PLUGIN_ROOT}/ai.workbuddy/runtime/src/session-start.mjs"',
+        "timeout": 8,
+    }]}]},
+})
 for widget in ("models", "image"):
     subprocess.run(
         ["node", str(source / "scripts" / "build-widget.mjs"), str(runtime / f"{widget}-widget.html"), widget],
@@ -169,6 +184,7 @@ for widget in ("models", "image"):
     )
 mcp_env = dict(cli["env"])
 del mcp_env["ZENMUX_WORKBUDDY_ARCHIVE"]
+del mcp_env["ZENMUX_WORKBUDDY_CLI"]
 write_json(plugin / "mcp.json", {
     "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
     "mcpServers": {"zenmux": {
