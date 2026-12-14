@@ -1,0 +1,34 @@
+test/connector.test.mjs
+  s_a947bab1dad7de::t_1b704e5cef685d 17,60,66,78-83
+README.md
+  s_a947bab1dad7de::t_0090bf72f71de6 17
+connector/cli.json
+  s_a947bab1dad7de::t_b0e0cde7048f5c 4-6
+package-lock.json
+  s_a947bab1dad7de::t_10e1c7ef38acc8 3,9
+package.json
+  s_a947bab1dad7de::t_d15dbef96398d3 3
+scripts/register-local.py
+  s_a947bab1dad7de::t_e28dffbc11fb43 44-48,56
+src/cli.mjs
+  s_a947bab1dad7de::t_35b29f4332e098 32,38,78,80,97-102,120-127,143
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c9298d67a23ca58c2f69f412013311701868294d",
+  "prompts": {},
+  "sessions": {
+    "s_a947bab1dad7de": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2731c-c3c5-7f81-857b-635ebe711193",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "箕宿 <jixiu.zlw@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_1b704e5cef685d": 100
+  }
+}
