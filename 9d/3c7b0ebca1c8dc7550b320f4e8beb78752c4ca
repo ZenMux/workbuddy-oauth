@@ -1,0 +1,52 @@
+scripts/register-local.py
+  s_a947bab1dad7de::t_74b527bfbe5f6b 50-53,67
+ui/models-widget.mjs
+  s_a947bab1dad7de::t_036dc0e2866447 90,140-142,148
+  s_a947bab1dad7de::t_bfb1846a7b14f1 139,149-151
+  s_a947bab1dad7de::t_9ab04839a6f4aa 3,7-9,11-12,14-17,19-20,23-31,33-57,60,64,67-70,72,75-81,87,91-97,100-116,120,122-124,126,131,133-138,143-144,146,153,155-160
+test/connector.test.mjs
+  s_a947bab1dad7de::t_bc12de8297d3cd 161-162,172-182
+ui/models-widget.html
+  s_a947bab1dad7de::t_0e1af3245fb375 7-16,18-56,58-74,76-82,85-102
+src/mcp-status.mjs
+  s_a947bab1dad7de::t_74b527bfbe5f6b 5,23-24,36,54-63,74,80-81,88-92,94-99,121
+src/model-settings.mjs
+  s_a947bab1dad7de::t_74b527bfbe5f6b 118
+src/model-selection.mjs
+  s_a947bab1dad7de::t_74b527bfbe5f6b 33-34,39-43,55-65
+package.json
+  s_a947bab1dad7de::t_74b527bfbe5f6b 3
+connector/skills/zenmux/SKILL.md
+  s_a947bab1dad7de::t_bc12de8297d3cd 3,6
+connector/cli.json
+  s_a947bab1dad7de::t_74b527bfbe5f6b 7-9
+README.md
+  s_a947bab1dad7de::t_5ce9e570efe514 17-25
+package-lock.json
+  s_a947bab1dad7de::t_9cf3b2f15b9b8b 3,9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9d3c7b0ebca1c8dc7550b320f4e8beb78752c4ca",
+  "prompts": {},
+  "sessions": {
+    "s_a947bab1dad7de": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2731c-c3c5-7f81-857b-635ebe711193",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "箕宿 <jixiu.zlw@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_036dc0e2866447": 88,
+    "t_0e1af3245fb375": 88,
+    "t_5ce9e570efe514": 100,
+    "t_74b527bfbe5f6b": 100,
+    "t_9ab04839a6f4aa": 88,
+    "t_bc12de8297d3cd": 100,
+    "t_bfb1846a7b14f1": 88
+  }
+}
