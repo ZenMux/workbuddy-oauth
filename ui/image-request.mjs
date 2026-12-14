@@ -1,7 +1,15 @@
 // Submit once. Poll the read-only resource so a slow image provider cannot
 // cause WorkBuddy to replay a billable tool invocation on timeout.
 async function read(app, uri) {
-  const response = await app.readServerResource({ uri }, { timeout: 30000 });
+  const fetchResource = () => app.readServerResource({ uri }, { timeout: 30000 });
+  let response;
+  try { response = await fetchResource(); }
+  catch {
+    // WorkBuddy can replace the MCP connection while a job is running.
+    // Only the read is safe to repeat.
+    await new Promise(resolve => setTimeout(resolve, 700));
+    response = await fetchResource();
+  }
   const resource = response.contents.find(item => item.uri === uri);
   if (!resource) throw new Error('Image resource unavailable.');
   return resource;

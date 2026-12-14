@@ -1,8 +1,8 @@
 import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
-import { generateImages, ImageApiError } from './image-api.mjs';
+import { fork } from 'node:child_process';
 import { loadImageCatalog } from './image-catalog.mjs';
-import { cleanImageJobs, createImageJob } from './image-results.mjs';
+import { cleanImageJobs, expireImageJob } from './image-results.mjs';
 import { oauthStatus } from './oauth.mjs';
 import { atomicJson, readOptional, stateDirectory } from './storage.mjs';
 
@@ -104,25 +104,37 @@ function validateRequest(args, panel) {
   return total <= 4;
 }
 
-function imageError(error) {
-  if (error.status === 402) return 'ZenMux 额度不足，请检查可用额度。';
-  if (error.status === 429) return '该模型请求过多，请稍后再试。';
-  const reasons = {
-    AUTH_REQUIRED: '请重新连接 ZenMux。',
-    INVALID_INPUT: '请检查提示词和张数。',
-    UNSUPPORTED_OPTION: '请检查当前模型的参数和参考图支持情况。',
-    INVALID_IMAGE: '请检查返回图片或参考图的格式和大小。',
-    NO_IMAGE: '模型未返回可用图片，请检查提示词和模型。',
-    TIMEOUT: '请求超时，请先核对用量再重试。',
-    CANCELLED: '任务已停止，请先核对用量再重试。',
-    NETWORK_ERROR: '无法连接绘图服务，请检查网络。',
-  };
-  return reasons[error.code] || (error.status ? `绘图请求失败（HTTP ${error.status}）。` : '绘图请求失败。');
+// Wait for a durable job handle before returning to WorkBuddy. Never retry
+// the submit action, including when the application closes mid-generation.
+function launchWorker(env, payload) {
+  return new Promise((resolve, reject) => {
+    const worker = fork(new URL('./image-worker.mjs', import.meta.url), [], {
+      env, execArgv: [], detached: true, stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
+    });
+    const timer = setTimeout(() => {
+      worker.kill();
+      reject(new Error('Image worker did not start.'));
+    }, 10000);
+    const fail = () => {
+      clearTimeout(timer);
+      reject(new Error('Image worker unavailable.'));
+    };
+    worker.once('error', fail);
+    worker.once('exit', fail);
+    worker.once('message', ({ uri }) => {
+      clearTimeout(timer);
+      worker.off('exit', fail);
+      worker.unref();
+      worker.channel?.unref();
+      resolve({ worker, uri });
+    });
+    worker.send(payload, error => { if (error) fail(); });
+  });
 }
 
 // Keep image bytes out of the conversation and of the tool result saved by
 // WorkBuddy. The card ticket lives in this session. Image handles expire on disk.
-export function createImageStudio(env, { catalog = loadImageCatalog, generate = generateImages } = {}) {
+export function createImageStudio(env) {
   const panels = new Map();
   let inFlight = 0;
   const preference = join(stateDirectory(env), 'image-model.json');
@@ -130,7 +142,7 @@ export function createImageStudio(env, { catalog = loadImageCatalog, generate = 
   async function open(args) {
     const en = args.locale === 'en';
     await cleanImageJobs(env);
-    const models = await catalog(env);
+    const models = await loadImageCatalog(env);
     if (!models.length) throw new Error('Empty image catalog.');
     const byId = new Map(models.map(model => [model.id, model]));
     const saved = await readOptional(preference);
@@ -154,25 +166,6 @@ export function createImageStudio(env, { catalog = loadImageCatalog, generate = 
     return result;
   }
 
-  async function runModel(panel, choice, args, job) {
-    const model = panel.models.get(choice.id);
-    const result = { model: model.id, images: [] };
-    try {
-      const images = await generate(env, model, {
-        prompt: args.prompt.trim(), reference: args.reference, count: choice.count,
-        size: choice.size, quality: choice.quality, aspectRatio: choice.aspectRatio,
-      }, { signal: job.signal });
-      result.images = images;
-      if (images.length < choice.count) {
-        result.error = panel.en ? 'The model returned fewer images than requested.' : '模型返回的图片少于请求数量。';
-      }
-    } catch (error) {
-      if (error instanceof ImageApiError) result.error = panel.en ? error.message : imageError(error);
-      else result.error = panel.en ? 'Image request failed. Check your connection.' : '图片请求失败，请检查网络连接。';
-    }
-    return result;
-  }
-
   async function start(panel, args) {
     const existing = panel.requests.get(args.requestId);
     if (existing) return reply('ZenMux', { jobUri: existing });
@@ -184,25 +177,23 @@ export function createImageStudio(env, { catalog = loadImageCatalog, generate = 
     }
     panel.busy = true;
     inFlight++;
-    let job;
-    try {
-      job = await createImageJob(env);
-    } catch (error) {
+    const release = () => {
       inFlight--;
       panel.busy = false;
-      throw error;
-    }
-    panel.requests.set(args.requestId, job.uri);
-    // Keep the stdio loop responsive. Each UI submission has one job ID,
-    // including retries while a slow provider is still working.
-    Promise.all(args.models.map(choice => runModel(panel, choice, args, job)))
-      .then(job.finish)
-      .catch(job.discard)
-      .finally(() => {
-        inFlight--;
-        panel.busy = false;
+    };
+    try {
+      const models = args.models.map(choice => panel.models.get(choice.id));
+      const { worker, uri } = await launchWorker(env, { models, args, en: panel.en });
+      panel.requests.set(args.requestId, uri);
+      worker.once('exit', () => {
+        release();
+        expireImageJob(env, uri);
       });
-    return reply('ZenMux', { jobUri: job.uri });
+      return reply('ZenMux', { jobUri: uri });
+    } catch {
+      release();
+      return reply(panel.en ? 'Could not start Image Studio.' : '无法启动绘图任务。', { error: 'unavailable' }, true);
+    }
   }
 
   async function call(name, args = {}) {

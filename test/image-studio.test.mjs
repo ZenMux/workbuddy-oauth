@@ -9,6 +9,7 @@ import { createInterface } from 'node:readline';
 import { test } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
+import { generate as generateFromCard } from '../ui/image-request.mjs';
 
 const entry = fileURLToPath(new URL('../src/mcp-status.mjs', import.meta.url));
 const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRz0AAAAASUVORK5CYII=';
@@ -98,6 +99,10 @@ async function fixture(t) {
     await rpc('initialize', { protocolVersion: '2025-06-18' });
     return {
       rpc,
+      interrupt: async () => {
+        child.kill();
+        await once(child, 'close');
+      },
       call: (name, args = {}) => rpc('tools/call', { name, arguments: args }),
       read: async uri => (await rpc('resources/read', { uri })).contents[0],
     };
@@ -212,6 +217,45 @@ test('image submissions reject invalid options, deduplicate retries and expose p
   await assert.rejects(read(jobUri + '/../credentials.json'), { code: -32002 });
   assert.equal((await submit()).structuredContent.jobUri, jobUri);
   assert.deepEqual(f.submissions().map(req => JSON.parse(req.body).model).sort(), [first, second].sort());
+});
+
+test('a running generation survives termination of the submitting WorkBuddy MCP process', { timeout: 15000 }, async t => {
+  const f = await fixture(t);
+  await f.login();
+  const submitter = await f.client();
+  const { ticket } = (await submitter.call(studio)).structuredContent;
+  const { jobUri } = (await submitter.call(generate, {
+    ticket, requestId: 'detached', prompt: 'Sun', models: [{ id: first, count: 1 }],
+  })).structuredContent;
+  await submitter.interrupt();
+  const { read } = await f.client();
+  assert.equal(JSON.parse((await read(jobUri)).text).results, null);
+  f.release();
+  const [result] = await waitForResults(read, jobUri);
+  assert.equal((await read(result.images[0].uri)).blob, png);
+  assert.equal(f.submissions().length, 1);
+});
+
+test('the card recovers a dropped resource read without another generation', async () => {
+  const jobUri = 'zenmux-image://jobs/' + 'x'.repeat(32);
+  let submitted = 0, reads = 0;
+  const app = {
+    async callServerTool({ name }) {
+      assert.equal(name, generate);
+      submitted++;
+      return { structuredContent: { jobUri } };
+    },
+    async readServerResource({ uri }) {
+      if (++reads === 1) throw new Error('connection closed');
+      const mimeType = 'image/png';
+      const results = [{ model: first, images: [{ uri: jobUri + '/0', mimeType }] }];
+      return { contents: [uri === jobUri ? { uri, text: JSON.stringify({ results }) } : { uri, mimeType, blob: png }] };
+    },
+  };
+  const output = await generateFromCard(app, {});
+  assert.equal(output.structuredContent.results[0].images[0].data, png);
+  assert.equal(submitted, 1);
+  assert.equal(reads, 3);
 });
 
 test('reference edits keep image data out of tool responses and expire both resource handles', { timeout: 15000 }, async t => {

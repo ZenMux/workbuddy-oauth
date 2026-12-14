@@ -20,7 +20,7 @@ export async function createImageJob(env) {
   await mkdir(path, { recursive: true, mode: 0o700 });
   const file = join(path, 'job.json');
   const signal = AbortSignal.timeout(5 * 60 * 1000);
-  await atomicJson(file, { results: null, expires: Date.now() + 2 * retention });
+  await atomicJson(file, { results: null, expires: Date.now() + 2 * retention, pid: process.pid });
 
   async function finish(results) {
     let index = 0;
@@ -34,13 +34,17 @@ export async function createImageJob(env) {
       result.images = handles;
     }
     await atomicJson(file, { results, expires: Date.now() + retention });
-    setTimeout(() => removeJob(path), retention).unref();
   }
   return { uri, signal, finish, discard: () => removeJob(path) };
 }
 
 async function removeJob(path) {
   await rm(path, { recursive: true, force: true }).catch(() => {});
+}
+
+export function expireImageJob(env, uri) {
+  const id = handle.exec(uri)?.[1];
+  if (id) setTimeout(() => removeJob(join(directory(env), id)), retention).unref();
 }
 
 export async function cleanImageJobs(env) {
@@ -50,7 +54,10 @@ export async function cleanImageJobs(env) {
     if (!entry.isDirectory() || !jobId.test(entry.name)) continue;
     const path = join(dir, entry.name);
     const info = await stat(path).catch(() => null);
-    if (info && info.mtimeMs < Date.now() - 2 * retention) await removeJob(path);
+    if (info && info.mtimeMs < Date.now() - retention) {
+      const job = await readOptional(join(path, 'job.json')).catch(() => null);
+      if (!job || job.expires <= Date.now()) await removeJob(path);
+    }
   }
 }
 
@@ -59,8 +66,18 @@ export async function readImageResource(env, uri) {
   if (!match) return;
   const [, id, index] = match;
   const path = join(directory(env), id);
-  const job = await readOptional(join(path, 'job.json'));
+  const file = join(path, 'job.json');
+  let job = await readOptional(file);
   if (!job || job.expires <= Date.now()) return;
+  if (!job.results && job.pid) {
+    try { process.kill(job.pid, 0); }
+    catch (error) {
+      if (error.code !== 'ESRCH') throw error;
+      // The worker may have finished between reading the status and probing it.
+      job = await readOptional(file);
+      if (!job?.results || job.expires <= Date.now()) return;
+    }
+  }
   if (index === undefined) {
     return { uri, mimeType: 'application/json', text: JSON.stringify({ results: job.results }) };
   }
