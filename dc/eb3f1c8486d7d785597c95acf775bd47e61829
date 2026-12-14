@@ -1,0 +1,35 @@
+src/mcp-status.mjs
+  s_a947bab1dad7de::t_4173d7d846e53d 23,25-29,79-81,84
+  s_a947bab1dad7de::t_c7d0cdc372100a 74
+ui/models-widget.mjs
+  s_a947bab1dad7de::t_4173d7d846e53d 17-67,74-90,115-118,122,152,161,201,209,211,220,222-226,228-231
+README.md
+  s_a947bab1dad7de::t_c7d0cdc372100a 1,10,18,30-31,35-37
+connector/skills/zenmux/SKILL.md
+  s_a947bab1dad7de::t_c7d0cdc372100a 13
+  s_a947bab1dad7de::t_4173d7d846e53d 6
+test/connector.test.mjs
+  s_a947bab1dad7de::t_c7d0cdc372100a 161-164
+scripts/register-local.py
+  s_a947bab1dad7de::t_c7d0cdc372100a 88,136,140
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "dceb3f1c8486d7d785597c95acf775bd47e61829",
+  "prompts": {},
+  "sessions": {
+    "s_a947bab1dad7de": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2731c-c3c5-7f81-857b-635ebe711193",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "箕宿 <jixiu.zlw@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_4173d7d846e53d": 100,
+    "t_c7d0cdc372100a": 102
+  }
+}
