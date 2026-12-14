@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ZenMux 模型设置</title>
+<style>
+:root { color-scheme: light dark; --line: light-dark(#e0e3e7,#414751); --muted: light-dark(#555f70,#acb6c8); --paper: light-dark(#fff,#20252d); --pill: light-dark(#f0f2f6,#313845); }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: light-dark(#17212f,#eef1f7); font: 14px system-ui,sans-serif; }
+main { max-width: 760px; margin: auto; padding: 16px; }
+header, footer { display:flex; align-items:center; justify-content:space-between; gap: 8px; }
+h1 { font-size: 19px; margin: 0; }
+header span, #count { color: var(--muted); background: var(--pill); border-radius: 6px; padding: 4px 8px; }
+input[type=search] { width: 100%; margin: 12px 0; border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px; font: inherit; }
+#models { max-height: 19rem; overflow: auto; border-block: 1px solid var(--line); }
+label { display: grid; grid-template-columns: 24px 1fr auto; gap: 8px; align-items: center; padding: 9px 2px; border-bottom: 1px solid var(--line); }
+label[hidden] { display: none; }
+label:last-child { border-bottom: none; }
+small, time { color: var(--muted); }
+small { display: block; }
+footer { margin-top: 12px; }
+button { background:#2454df; color:white; border:0; border-radius: 7px; padding: 8px 13px; font: inherit; }
+button:disabled { opacity: .55; }
+#message { margin: 8px 0 0; color: var(--muted); }
+#message:empty { display: none; }
+</style>
+<main>
+<header><h1>ZenMux 模型设置</h1><span>OpenAI Responses</span></header>
+<input type="search" id="search" placeholder="搜索模型名称或 ID" aria-label="搜索模型" disabled>
+<form id="selection">
+<div id="models"></div>
+<footer><span id="count" aria-live="polite"></span><button disabled>保存到 WorkBuddy</button></footer>
+</form>
+<p id="message" role="status">正在加载模型目录…</p>
+</main>
+<script>/*__ZENMUX_WIDGET__*/</script>
+</html>

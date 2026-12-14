@@ -6,6 +6,7 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { once } from 'node:events';
+import { createInterface } from 'node:readline';
 import { promisify } from 'node:util';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -121,6 +122,45 @@ for (const loginCommand of ['auth', 'login']) test(`WorkBuddy ${loginCommand} co
   })).status, 200);
   const chosen = JSON.parse(await readFile(modelPath, 'utf8'));
   assert.deepEqual(chosen.availableModels, [previous.id, oauthModel]);
+
+  const mcpEntry = fileURLToPath(new URL('../src/mcp-status.mjs', import.meta.url));
+  const widget = join(tmp, 'widget.html');
+  await writeFile(widget, '<html>ZenMux 模型设置</html>');
+  const mcp = spawn(process.execPath, [mcpEntry], {
+    env: { ...env, ZENMUX_WORKBUDDY_WIDGET_PATH: widget },
+    stdio: ['pipe', 'pipe', 'ignore'],
+  });
+  const lines = createInterface({ input: mcp.stdout })[Symbol.asyncIterator]();
+  const mcpExit = once(mcp, 'close');
+  let id = 0;
+  async function rpc(method, params) {
+    mcp.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: ++id, method, params }) + '\n');
+    const response = JSON.parse((await lines.next()).value);
+    assert.equal(response.id, id);
+    return response.result;
+  }
+  try {
+    const initialized = await rpc('initialize', { protocolVersion: '2025-03-26' });
+    assert.deepEqual(initialized.capabilities.resources, {});
+    const { tools } = await rpc('tools/list');
+    const uri = tools.find(tool => tool.name === 'zenmux_choose_models')._meta.ui.resourceUri;
+    assert.deepEqual(tools.find(tool => tool.name === 'zenmux_save_models')._meta.ui.visibility, ['app']);
+    assert.equal((await rpc('resources/read', { uri })).contents[0].mimeType, 'text/html;profile=mcp-app');
+    const panel = (await rpc('tools/call', { name: 'zenmux_choose_models' })).structuredContent;
+    assert.deepEqual(panel.selected, ['openai/gpt-5']);
+    assert.ok(!JSON.stringify(panel).includes('mock-access'));
+    const invalid = await rpc('tools/call', { name: 'zenmux_save_models', arguments: { ticket: panel.ticket, ids: ['unknown/no-model'] } });
+    assert.equal(invalid.isError, true);
+    const savedPanel = await rpc('tools/call', { name: 'zenmux_save_models', arguments: { ticket: panel.ticket, ids: ['openai/gpt-5', 'openai/newest'] } });
+    assert.equal(savedPanel.structuredContent.saved, true);
+    const again = await rpc('tools/call', { name: 'zenmux_save_models', arguments: { ticket: panel.ticket, ids: [] } });
+    assert.equal(again.isError, true);
+    const updated = JSON.parse(await readFile(modelPath, 'utf8'));
+    assert.deepEqual(updated.availableModels, [previous.id, oauthModel, modelPrefix + 'openai/newest']);
+  } finally {
+    mcp.stdin.end();
+    await mcpExit;
+  }
   assert.ok(!JSON.stringify(saved).includes('mock-access'));
   assert.ok(!JSON.stringify(saved).includes('mock-refresh'));
   if (process.platform !== 'win32') {
@@ -180,6 +220,6 @@ test('status connector advertises a read-only tool and reports disconnected with
   assert.equal((await closed)[0], 0);
   const [initialized, tools, status] = stdout.trim().split('\n').map(JSON.parse);
   assert.equal(initialized.result.protocolVersion, '2025-03-26');
-  assert.deepEqual(tools.result.tools.map(tool => tool.name), ['zenmux_connection_status']);
+  assert.deepEqual(tools.result.tools.map(tool => tool.name), ['zenmux_connection_status', 'zenmux_choose_models', 'zenmux_save_models']);
   assert.match(status.result.content[0].text, /^ZenMux disconnected/);
 });

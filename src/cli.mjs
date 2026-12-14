@@ -7,6 +7,7 @@ import { configureModels } from './models.mjs';
 import { startGateway } from './gateway.mjs';
 import { loadCatalog, selectedModels } from './catalog.mjs';
 import { startModelSettings } from './model-settings.mjs';
+import { liveGateway as getLiveGateway } from './model-selection.mjs';
 import { locked, oauthConfig, oauthLogin, oauthLogout, oauthStatus } from './oauth.mjs';
 import { atomicJson, readOptional, stateDirectory } from './storage.mjs';
 
@@ -25,10 +26,7 @@ async function contact(record, name, method = 'GET') {
   } catch { return false; }
 }
 
-async function liveGateway() {
-  const record = await readOptional(recordFile);
-  return await contact(record, 'health') ? record : null;
-}
+const liveGateway = () => getLiveGateway(env);
 
 async function syncModels(gateway) {
   const catalog = await loadCatalog(env);

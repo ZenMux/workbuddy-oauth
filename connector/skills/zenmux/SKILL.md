@@ -3,7 +3,7 @@ name: zenmux
 description: Connect the ZenMux account to WorkBuddy models, open ZenMux authorization, and check the connection. Use for 连接 ZenMux, 授权 ZenMux, connect ZenMux, or 选择 ZenMux 模型.
 ---
 
-When the user says「选择 ZenMux 模型」or asks to add or remove ZenMux models, run the bundled `scripts/authorize.py models` with Python 3. Present the returned loopback URL as a clickable **选择 ZenMux 模型** link; let the user select and save in the browser. Do not start OAuth just to open settings.
+When the user says「选择 ZenMux 模型」or asks to add or remove ZenMux models, call the `zenmux_choose_models` tool. Leave selection and saving to the user in the card. If the tool is unavailable or the card cannot be displayed, run the bundled `scripts/authorize.py models` with Python 3 and present its loopback URL as a clickable **选择 ZenMux 模型** link. Do not start OAuth just to open settings.
 
 When the user asks to connect or authorize ZenMux, run the bundled `scripts/authorize.py` with Python 3, using the path relative to this skill. The script generates a new authorization link only when the connection is not already ready.
 

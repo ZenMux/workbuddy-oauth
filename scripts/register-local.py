@@ -60,7 +60,7 @@ shutil.copyfile(source / "connector" / "icon.svg", assets / "assets" / "icon.svg
 write_json(owner, {
     "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
     "name": plugin_name,
-    "version": "1.4.0",
+    "version": "1.5.1",
     "description": "在聊天里说「连接 ZenMux」完成授权。默认添加最新的 Responses 模型；说「选择 ZenMux 模型」可自定义列表。",
     "author": {"name": "ZenMux"},
     "homepage": "https://zenmux.ai",
@@ -90,18 +90,14 @@ if config != Path.home() / ".workbuddy":
 if proxy := os.environ.get("ZENMUX_WORKBUDDY_SOCKS_PROXY"):
     cli["env"]["ZENMUX_WORKBUDDY_SOCKS_PROXY"] = proxy
 write_json(assets / "cli.json", cli)
-status_script = assets / "mcp-status.mjs"
+subprocess.run(["node", str(source / "scripts" / "build-widget.mjs"), str(runtime / "models-widget.html")], cwd=source, check=True)
 mcp_env = dict(cli["env"])
-# The status tool uses the same state directory as the CLI, not its install prefix.
-status_script.write_bytes((source / "src" / "mcp-status.mjs").read_bytes())
-shutil.copyfile(source / "src" / "storage.mjs", assets / "storage.mjs")
-# The status-only process is bundled, so it does not depend on the CLI install prefix.
 write_json(plugin / "mcp.json", {
     "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
     "mcpServers": {"zenmux": {
         "type": "stdio",
         "command": "node",
-        "args": ["${PLUGIN_ROOT}/ai.workbuddy/mcp-status.mjs"],
+        "args": ["${PLUGIN_ROOT}/ai.workbuddy/runtime/src/mcp-status.mjs"],
         "env": mcp_env,
     }},
 })

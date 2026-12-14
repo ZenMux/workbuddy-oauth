@@ -1,30 +1,82 @@
-// This tool exposes connection status only. WorkBuddy runs the CLI login
-// through preAuth before it starts the connector.
 import { createInterface } from 'node:readline';
+import { randomBytes } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { maxSelected } from './catalog.mjs';
+import { liveGateway, loadSelection, saveSelection } from './model-selection.mjs';
 import { readOptional, stateDirectory } from './storage.mjs';
 
-const tool = {
+const emptyInput = { type: 'object', additionalProperties: false };
+const resourceUri = 'ui://zenmux-workbuddy/models';
+const mimeType = 'text/html;profile=mcp-app';
+const resource = { uri: resourceUri, name: 'ZenMux 模型设置', mimeType };
+const widgetFile = process.env.ZENMUX_WORKBUDDY_WIDGET_PATH
+  || new URL('../models-widget.html', import.meta.url);
+const statusTool = {
   name: 'zenmux_connection_status',
   description: 'Check whether ZenMux OAuth and the local model gateway are ready.',
-  inputSchema: { type: 'object', additionalProperties: false },
+  inputSchema: emptyInput,
+  annotations: { readOnlyHint: true },
+};
+const modelsTool = {
+  name: 'zenmux_choose_models',
+  description: 'Open the interactive ZenMux Responses model picker for WorkBuddy.',
+  inputSchema: emptyInput,
+  annotations: { readOnlyHint: true },
+  _meta: { ui: { resourceUri } },
+};
+const saveTool = {
+  name: 'zenmux_save_models',
+  description: 'Apply a selection explicitly saved in the ZenMux model picker.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      ticket: { type: 'string' },
+      ids: { type: 'array', maxItems: maxSelected, uniqueItems: true, items: { type: 'string' } },
+    },
+    required: ['ticket', 'ids'], additionalProperties: false,
+  },
+  _meta: { ui: { visibility: ['app'], resourceUri } },
 };
 
 async function connected() {
   try {
-    const state = stateDirectory();
-    const credentials = await readOptional(join(state, 'credentials.json'));
+    const credentials = await readOptional(join(stateDirectory(), 'credentials.json'));
     if (!credentials || credentials.refresh_state || !credentials.refresh_token ||
         credentials.client_id !== process.env.ZENMUX_WORKBUDDY_CLIENT_ID) return false;
-    const route = await readOptional(join(state, 'gateway.json'));
-    if (!route || !/^http:\/\/127\.0\.0\.1:[0-9]+$/.test(route.origin) ||
-        typeof route.key !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(route.key)) return false;
-    return (await fetch(route.origin + '/_workbuddy/health', {
-      headers: { authorization: 'Bearer ' + route.key },
-      signal: AbortSignal.timeout(1500),
-      redirect: 'error',
-    })).status === 204;
+    return !!await liveGateway(process.env);
   } catch { return false; }
+}
+
+const panels = new Map();
+function content(text, extra = {}) { return { content: [{ type: 'text', text }], ...extra }; }
+
+async function callTool({ name, arguments: args } = {}) {
+  if (name === statusTool.name) {
+    return content(await connected()
+      ? 'ZenMux connected. Select a ZenMux model for Responses.'
+      : 'ZenMux disconnected. Connect ZenMux Model Access in WorkBuddy.');
+  }
+  if (name === modelsTool.name) {
+    const snapshot = await loadSelection(process.env);
+    for (const [ticket, panel] of panels) if (panel.expires <= Date.now()) panels.delete(ticket);
+    while (panels.size >= 8) panels.delete(panels.keys().next().value);
+    const ticket = randomBytes(24).toString('base64url');
+    panels.set(ticket, { snapshot, expires: Date.now() + 600000 });
+    return content('在 ZenMux 模型设置卡片搜索、勾选并保存。', {
+      _meta: { ui: { resourceUri } },
+      structuredContent: {
+        models: snapshot.models.map(({ id, name, published }) => ({ id, name, published })),
+        selected: snapshot.selected.map(model => model.id),
+        max: maxSelected, ticket,
+      },
+    });
+  }
+  const panel = panels.get(args?.ticket);
+  if (!panel || panel.expires <= Date.now()) throw new Error('设置卡片已失效，请重新打开。');
+  await saveSelection(process.env, panel.snapshot, args.ids);
+  panels.delete(args.ticket);
+  return content('已保存。请重新打开 WorkBuddy 的模型选择器。', { structuredContent: { saved: true } });
 }
 
 const protocols = new Set(['2024-11-05', '2025-03-26', '2025-06-18', '2025-11-25']);
@@ -45,21 +97,37 @@ async function handle(input) {
       const requested = message.params?.protocolVersion;
       write({ ...base, result: {
         protocolVersion: protocols.has(requested) ? requested : '2025-03-26',
-        capabilities: { tools: {} },
-        serverInfo: { name: 'zenmux-workbuddy-status', version: '0.0.2' },
+        capabilities: { tools: {}, resources: {} },
+        serverInfo: { name: 'zenmux-workbuddy', version: '0.0.5' },
       } });
       break;
     }
     case 'ping': write({ ...base, result: {} }); break;
-    case 'tools/list': write({ ...base, result: { tools: [tool] } }); break;
+    case 'tools/list': write({ ...base, result: { tools: [statusTool, modelsTool, saveTool] } }); break;
+    case 'resources/list': write({ ...base, result: { resources: [resource] } }); break;
+    case 'resources/read':
+      if (message.params?.uri !== resourceUri) {
+        write({ ...base, error: { code: -32602, message: 'Unknown resource' } });
+        break;
+      }
+      try {
+        const text = await readFile(widgetFile, 'utf8');
+        write({ ...base, result: { contents: [{ ...resource, text, _meta: { ui: { prefersBorder: true } } }] } });
+      } catch { write({ ...base, error: { code: -32603, message: 'Model settings widget is not installed' } }); }
+      break;
     case 'tools/call':
-      if (message.params?.name === tool.name) {
-        const text = (await connected())
-          ? 'ZenMux connected. Select a ZenMux model for Responses.'
-          : 'ZenMux disconnected. Connect ZenMux Model Access in WorkBuddy.';
-        write({ ...base, result: { content: [{ type: 'text', text }] } });
-      } else {
+      if (![statusTool.name, modelsTool.name, saveTool.name].includes(message.params?.name)) {
         write({ ...base, error: { code: -32602, message: 'Unknown tool' } });
+        break;
+      }
+      try { write({ ...base, result: await callTool(message.params) }); }
+      catch {
+        write({ ...base, result: content(
+          message.params.name === modelsTool.name
+            ? '未能打开模型卡片。请确认 ZenMux 已连接，或使用浏览器版设置。'
+            : '没有保存。请重新打开模型卡片，核对模型选择后再试。',
+          { isError: true },
+        ) });
       }
       break;
     default: write({ ...base, error: { code: -32601, message: 'Method not found' } });
