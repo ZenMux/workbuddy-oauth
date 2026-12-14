@@ -14,10 +14,10 @@ The workflow for WorkBuddy's `plugin-creator` skill is:
 
 1. Clone this repository. From the checkout, run `npm ci --ignore-scripts` to install the published dependencies from the lockfile, then run `npm test`.
 2. Run `python3 scripts/register-local.py`. It packs this checkout into a local `.tgz`, configures WorkBuddy to install the CLI from that file, and registers **ZenMux Model Access** in the local marketplace. If this Mac needs an existing SOCKS5 proxy to reach ZenMux, set `ZENMUX_WORKBUDDY_SOCKS_PROXY` for this command.
-3. In a new WorkBuddy task, choose **ZenMux Login** from the skills menu, or ask WorkBuddy to “登录 ZenMux”. Open the link returned by the skill and approve the browser authorization. Then reopen the conversation model picker and select **ZenMux · GPT-5**.
+3. In a new WorkBuddy task, open **+ → Plugins → ZenMux Model Access**, then type **连接 ZenMux**. Open the **授权 ZenMux** link returned in the conversation and approve the request in your browser. Then reopen the conversation model picker and select **ZenMux · GPT-5**. The plugin detail page is under **Discover → Plugins → My plugins → ZenMux Model Access**.
 4. Send a short test prompt. Use the plugin's logout action to revoke the grant and remove its model entry.
 
-The registration helper targets the macOS desktop client. It adds a plugin to the local marketplace and does not start OAuth or send a model request. The status connector helps expose the login entry; model inference still uses WorkBuddy’s native Responses requests. Existing WorkBuddy API-key configurations are kept. The plugin currently requires a running local gateway to answer model requests.
+The registration helper targets the macOS desktop client. It adds a plugin to the local marketplace and does not start OAuth or send a model request. Chat authorization uses the bundled ZenMux skill. Model inference uses WorkBuddy’s native Responses requests through the local gateway. Existing WorkBuddy API-key configurations are kept. The plugin currently requires a running local gateway to answer model requests.
 
 ## Local prototype
 

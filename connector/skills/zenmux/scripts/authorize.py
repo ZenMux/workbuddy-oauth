@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Launch the installed ZenMux login helper and print its result."""
+"""Print a ZenMux authorization link or report the current connection."""
 import json
 import os
 from pathlib import Path
@@ -27,5 +27,6 @@ node = max(nodes, key=supported_version, default=None)
 if not node or not supported_version(node):
     sys.exit("ZenMux 登录需要 Node.js 22.6 或更新版本。请先启用 WorkBuddy 插件自带的 Node 运行时。")
 
+operation = sys.argv[1] if len(sys.argv) == 2 and sys.argv[1] == "status" else "login"
 env = {**os.environ, **settings.get("env", {})}
-sys.exit(subprocess.call([str(node), str(assets / "runtime/src/cli.mjs"), "login"], env=env))
+sys.exit(subprocess.call([str(node), str(assets / "runtime/src/cli.mjs"), operation], env=env))

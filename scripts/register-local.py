@@ -6,6 +6,7 @@ from pathlib import Path
 import shlex
 import shutil
 import subprocess
+import uuid
 
 source = Path(__file__).resolve().parents[1]
 config = Path(os.environ.get("WORKBUDDY_CONFIG_DIR", Path.home() / ".workbuddy")).expanduser().resolve()
@@ -46,6 +47,12 @@ archive = assets / pack[0]["filename"]
 runtime = assets / "runtime"
 shutil.copytree(source / "src", runtime / "src", dirs_exist_ok=True)
 shutil.copytree(source / "node_modules" / "undici", runtime / "node_modules" / "undici", dirs_exist_ok=True)
+retired = plugin / "skills" / "zenmux-login"
+if retired.exists():
+    # Retain the previous skill outside the plugin scan directory.
+    backup = config / "plugins" / "zenmux-workbuddy-backups"
+    backup.mkdir(parents=True, exist_ok=True)
+    retired.rename(backup / ("zenmux-login-" + uuid.uuid4().hex))
 shutil.copytree(source / "connector" / "skills", plugin / "skills", dirs_exist_ok=True)
 (assets / "assets").mkdir(exist_ok=True)
 shutil.copyfile(source / "connector" / "icon.svg", assets / "assets" / "icon.svg")
@@ -53,8 +60,8 @@ shutil.copyfile(source / "connector" / "icon.svg", assets / "assets" / "icon.svg
 write_json(owner, {
     "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
     "name": plugin_name,
-    "version": "1.2.0",
-    "description": "Sign in to ZenMux and use GPT-5 through OpenAI Responses.",
+    "version": "1.3.1",
+    "description": "在聊天里说「连接 ZenMux」，打开授权链接登录。授权后，在模型选择器中选择 ZenMux · GPT-5。",
     "author": {"name": "ZenMux"},
     "homepage": "https://zenmux.ai",
     "extensions": {"ai.workbuddy": {
@@ -68,8 +75,8 @@ write_json(owner, {
         "display": {
             "displayName": {"zh": "ZenMux 模型接入", "en": "ZenMux Model Access"},
             "description": {
-                "zh": "登录 ZenMux，通过 OAuth 在 WorkBuddy 中使用 GPT-5。",
-                "en": "Sign in to ZenMux and use GPT-5 in WorkBuddy.",
+                "zh": "在聊天里说「连接 ZenMux」，打开授权链接登录。授权后，在模型选择器中选择 ZenMux · GPT-5。",
+                "en": "Say “Connect ZenMux” in chat and open the authorization link. Then select ZenMux · GPT-5 in the model picker.",
             },
         },
     }},

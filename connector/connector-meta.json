@@ -3,9 +3,13 @@
   "source": "zenmux-models",
   "type": "cli",
   "minWorkbuddyVersion": "5.0.0",
-  "description": "Sign in to ZenMux and configure GPT-5 through OpenAI Responses.",
-  "description_zh": "登录 ZenMux，在 WorkBuddy 中通过 OpenAI Responses 使用 GPT-5。",
-  "description_en": "Sign in to ZenMux and use GPT-5 through OpenAI Responses.",
-  "examples_zh": ["检查 ZenMux 的连接状态"],
-  "examples_en": ["Check my ZenMux connection status"]
+  "description": "Say “Connect ZenMux” in chat and open the authorization link. Then select ZenMux · GPT-5 in the model picker.",
+  "description_zh": "在聊天里说「连接 ZenMux」，打开授权链接登录。授权后，在模型选择器中选择 ZenMux · GPT-5。",
+  "description_en": "Say “Connect ZenMux” in chat and open the authorization link. Then select ZenMux · GPT-5 in the model picker.",
+  "examples_zh": [
+    "检查 ZenMux 的连接状态"
+  ],
+  "examples_en": [
+    "Check my ZenMux connection status"
+  ]
 }
