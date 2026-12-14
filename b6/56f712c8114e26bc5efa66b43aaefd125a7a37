@@ -1,0 +1,21 @@
+package-lock.json
+  s_a947bab1dad7de::t_0a814f5f02991b 11,21-23
+package.json
+  s_a947bab1dad7de::t_b81efd40e036eb 7-24
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b656f712c8114e26bc5efa66b43aaefd125a7a37",
+  "prompts": {},
+  "sessions": {
+    "s_a947bab1dad7de": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2731c-c3c5-7f81-857b-635ebe711193",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "箕宿 <jixiu.zlw@antgroup.com>"
+    }
+  }
+}
