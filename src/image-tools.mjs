@@ -1,79 +1,68 @@
-import { randomBytes } from 'node:crypto';
-import { join } from 'node:path';
 import { fork } from 'node:child_process';
+import { createHash, randomBytes } from 'node:crypto';
+import { join } from 'node:path';
 import { loadImageCatalog } from './image-catalog.mjs';
-import { cleanImageJobs, expireImageJob } from './image-results.mjs';
+import { readReference } from './image-files.mjs';
+import { cleanImageJobs, waitForImageJob } from './image-results.mjs';
 import { oauthStatus } from './oauth.mjs';
 import { atomicJson, readOptional, stateDirectory } from './storage.mjs';
 
 export const imageResource = {
-  uri: 'ui://zenmux-workbuddy/image',
-  name: 'ZenMux Image Studio',
+  uri: 'ui://zenmux-workbuddy/image-model',
+  name: 'ZenMux Image Model',
   mimeType: 'text/html;profile=mcp-app',
 };
 
-const ticket = { type: 'string', minLength: 32, maxLength: 32 };
-const prompt = { type: 'string', maxLength: 32000 };
+const locale = { type: 'string', enum: ['zh', 'en'] };
 const modelId = { type: 'string', minLength: 1, maxLength: 256 };
-const appOnly = { ui: { visibility: ['app'] } };
-const referenceSize = 8 * 1024 * 1024;
-const maxEncodedLength = Math.ceil(referenceSize / 3) * 4;
-const panelLifetime = 30 * 60 * 1000;
-const randomId = () => randomBytes(24).toString('base64url');
+const settings = {
+  prompt: { type: 'string', maxLength: 32000, description: 'Describe the requested image or edit. Required for generation.' },
+  images: {
+    type: 'array', maxItems: 1, items: { type: 'string', minLength: 1 },
+    description: 'One absolute local PNG, JPEG or WebP path supplied by the user for editing. Omit for text to image.',
+  },
+  model: { ...modelId, description: 'Exact ZenMux model ID only if requested. Omit to use the saved preference or newest compatible model.' },
+  models: { type: 'array', minItems: 2, maxItems: 3, uniqueItems: true, items: modelId, description: 'Only for an explicit comparison. Use instead of model.' },
+  list_models: { type: 'boolean', description: 'Only list available image models and capabilities. Does not generate.' },
+  count: { type: 'integer', minimum: 1, maximum: 4, description: 'Images per model. Defaults to one, four total maximum.' },
+  resolution: { type: 'string', description: 'Resolution tier, e.g. 1K. Use resolution or size.' },
+  size: { type: 'string', description: 'Model-supported size, e.g. 1024x1024.' },
+  aspect_ratio: { type: 'string', description: 'Supported aspect ratio such as 16:9.' },
+  quality: { type: 'string' },
+  request_id: { type: 'string', minLength: 1, maxLength: 100, description: 'Optional stable key for deduplicating the same submission.' },
+  locale,
+};
 
 export const imageTools = [
   {
-    name: 'zenmux_image_studio',
-    title: 'ZenMux Image Studio',
-    description: 'Open the ZenMux drawing, editing and image comparison card. Only the user can submit from the card. 打开 ZenMux 绘图卡片，支持文生图、参考图编辑和多模型对比。',
-    inputSchema: {
-      type: 'object', additionalProperties: false,
-      properties: { locale: { type: 'string', enum: ['zh', 'en'] }, prompt, modelId },
-    },
+    name: 'zenmux_imagegen', title: 'ZenMux ImageGen',
+    description: '用 ZenMux 直接生图或改图。Generate or edit images in chat with ZenMux. Returns local files for present_files. Uses ZenMux credits. Never retry automatically.',
+    inputSchema: { type: 'object', additionalProperties: false, properties: settings },
+    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
+  },
+  {
+    name: 'zenmux_image_status', title: 'ZenMux Image Status',
+    description: 'Wait for a pending ZenMux ImageGen task without submitting another generation.',
+    inputSchema: { type: 'object', additionalProperties: false, required: ['task_id'],
+      properties: { task_id: { type: 'string', pattern: '^[A-Za-z0-9_-]{32}$' }, locale } },
+    annotations: { readOnlyHint: true },
+  },
+  {
+    name: 'zenmux_choose_image_model', title: 'ZenMux Image Model',
+    description: '选择 ZenMux 绘图模型。Only open the image model picker when the user asks to choose or change their default image model.',
+    inputSchema: { type: 'object', additionalProperties: false, properties: { locale } },
     annotations: { readOnlyHint: true },
     _meta: { ui: { resourceUri: imageResource.uri } },
   },
   {
     name: 'zenmux_image_default',
-    description: 'Save a default model for ZenMux image generation.',
+    description: 'Save the default ZenMux image model selected by the user.',
     inputSchema: {
       type: 'object', additionalProperties: false,
-      properties: { ticket, model: modelId }, required: ['ticket', 'model'],
+      properties: { ticket: { type: 'string' }, model: { type: 'string', maxLength: 256 } },
+      required: ['ticket', 'model'],
     },
-    _meta: appOnly,
-  },
-  {
-    name: 'zenmux_image_generate',
-    description: 'Generate images from the submitted prompt and optional reference using the selected models.',
-    inputSchema: {
-      type: 'object', additionalProperties: false,
-      required: ['ticket', 'requestId', 'prompt', 'models'],
-      properties: {
-        ticket, prompt,
-        requestId: { type: 'string', minLength: 1, maxLength: 100 },
-        models: {
-          type: 'array', minItems: 1, maxItems: 3,
-          items: {
-            type: 'object', additionalProperties: false,
-            properties: {
-              id: modelId, count: { type: 'integer', minimum: 1, maximum: 4 },
-              size: { type: 'string' }, quality: { type: 'string' }, aspectRatio: { type: 'string' },
-            },
-            required: ['id', 'count'],
-          },
-        },
-        reference: {
-          type: 'object', additionalProperties: false,
-          properties: {
-            mimeType: { type: 'string', enum: ['image/png', 'image/jpeg', 'image/webp'] },
-            data: { type: 'string', maxLength: maxEncodedLength },
-          },
-          required: ['mimeType', 'data'],
-        },
-      },
-    },
-    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
-    _meta: appOnly,
+    _meta: { ui: { visibility: ['app'] } },
   },
 ];
 
@@ -81,27 +70,42 @@ function reply(text, structuredContent, isError = false) {
   return { content: [{ type: 'text', text }], structuredContent, isError };
 }
 
-function validateRequest(args, panel) {
-  const { models, reference, prompt, requestId } = args;
-  if (typeof requestId !== 'string' || !requestId || requestId.length > 100 ||
-      typeof prompt !== 'string' || !prompt.trim() || prompt.length > 32000 ||
-      !Array.isArray(models) || !models.length || models.length > 3) return false;
-  if (reference !== undefined && (!reference || typeof reference.data !== 'string' ||
-      !reference.data || reference.data.length > maxEncodedLength ||
-      !['image/png', 'image/jpeg', 'image/webp'].includes(reference.mimeType))) return false;
-  const ids = new Set();
-  let total = 0;
-  for (const choice of models) {
-    const model = panel.models.get(choice?.id);
-    if (!model || ids.has(model.id) || !Number.isInteger(choice.count) || choice.count < 1) return false;
-    if (reference ? !model.supportsEdit : model.supportsGenerate === false) return false;
-    for (const [input, options] of [['size', 'sizes'], ['quality', 'qualities'], ['aspectRatio', 'aspectRatios']]) {
-      if (choice[input] && !model[options]?.includes(choice[input])) return false;
+function failure(code, text) {
+  return reply(text, { error: code }, true);
+}
+
+function preference(models, saved) {
+  const pinned = models.find(model => model.id === saved?.id);
+  const latest = models.find(model => model.supportsGenerate);
+  return { defaultModel: (pinned || latest || models[0]).id, auto: !pinned };
+}
+
+function resolveInput(args, catalog, saved) {
+  if (Object.keys(args).some(key => !Object.hasOwn(settings, key)) ||
+      typeof args.prompt !== 'string' || !args.prompt.trim() || args.prompt.length > 32000 ||
+      (args.list_models !== undefined && args.list_models !== false)) return;
+  if (args.images !== undefined && (!Array.isArray(args.images) || args.images.length > 1 ||
+      args.images.some(path => typeof path !== 'string' || !path.trim()))) return;
+  if (args.request_id !== undefined && (typeof args.request_id !== 'string' || !args.request_id || args.request_id.length > 100)) return;
+  if (args.size !== undefined && args.resolution !== undefined) return;
+  const editing = !!args.images?.length;
+  const capable = model => editing ? model.supportsEdit : model.supportsGenerate;
+  const chosen = args.model ?? catalog.find(m => m.id === saved?.id)?.id ?? catalog.find(capable)?.id;
+  const ids = args.models === undefined ? [chosen] : args.models;
+  if (!Array.isArray(ids) || !ids.length || ids.length > 3 || new Set(ids).size !== ids.length ||
+      (args.models !== undefined && (ids.length < 2 || args.model !== undefined)) || args.model === null) return;
+  const count = args.count === undefined ? 1 : args.count;
+  if (!Number.isInteger(count) || count < 1 || count * ids.length > 4) return;
+  const models = ids.map(id => catalog.find(model => model.id === id));
+  const input = { prompt: args.prompt.trim(), count, size: args.size ?? args.resolution,
+    quality: args.quality, aspectRatio: args.aspect_ratio };
+  for (const model of models) {
+    if (!model || !capable(model)) return;
+    for (const [value, options] of [[input.size, model.sizes], [input.quality, model.qualities], [input.aspectRatio, model.aspectRatios]]) {
+      if (value !== undefined && !options.includes(value)) return;
     }
-    ids.add(model.id);
-    total += choice.count;
   }
-  return total <= 4;
+  return { models, input };
 }
 
 // Wait for a durable job handle before returning to WorkBuddy. Never retry
@@ -121,104 +125,106 @@ function launchWorker(env, payload) {
     };
     worker.once('error', fail);
     worker.once('exit', fail);
-    worker.once('message', ({ uri }) => {
+    worker.once('message', ({ id }) => {
       clearTimeout(timer);
       worker.off('exit', fail);
       worker.unref();
       worker.channel?.unref();
-      resolve({ worker, uri });
+      resolve({ worker, id });
     });
     worker.send(payload, error => { if (error) fail(); });
   });
 }
 
-// Keep image bytes out of the conversation and of the tool result saved by
-// WorkBuddy. The card ticket lives in this session. Image handles expire on disk.
-export function createImageStudio(env) {
+async function resultFor(env, id, en) {
+  // A normal chat tool can await the worker directly. A slow provider can
+  // finish in the background and the same job is readable from a new process.
+  const wait = Number(env.ZENMUX_WORKBUDDY_IMAGE_WAIT_MS ?? 45000);
+  const results = await waitForImageJob(env, id, Number.isFinite(wait) ? Math.min(wait, 45000) : 45000);
+  if (results === null) {
+    return reply('Still generating. Call zenmux_image_status with task_id ' + id + '. Do not resubmit.',
+      { status: 'pending', task_id: id });
+  }
+  if (!results) return failure('unavailable', en
+    ? 'Job unavailable. Check usage before retrying.'
+    : '无法获取任务状态，请先核对用量再重试。');
+  const images = results.flatMap(r => r.images);
+  const errors = results.filter(r => r.error);
+  const status = !images.length ? 'failed' : errors.length ? 'partial' : 'completed';
+  const lines = results.flatMap(r => [
+    r.model, ...r.images.map(image => image.localPath), ...(r.error ? [r.error] : []),
+  ]);
+  if (images.length) lines.push('Present these images together with present_files using their absolute paths.');
+  if (errors.length) lines.push('Do not regenerate automatically.');
+  return reply(lines.join('\n'), { status, task_id: id, images, results }, !images.length);
+}
+
+export function createImageTools(env) {
   const panels = new Map();
   let inFlight = 0;
-  const preference = join(stateDirectory(env), 'image-model.json');
+  const file = join(stateDirectory(env), 'image-model.json');
 
-  async function open(args) {
-    const en = args.locale === 'en';
-    await cleanImageJobs(env);
-    const models = await loadImageCatalog(env);
-    if (!models.length) throw new Error('Empty image catalog.');
-    const byId = new Map(models.map(model => [model.id, model]));
-    const saved = await readOptional(preference);
-    const defaultModel = byId.has(saved?.id) ? saved.id : (models.find(model => model.supportsGenerate !== false) ?? models[0]).id;
-    const ticket = randomId();
-    for (const [id, panel] of panels) {
-      if (panel.expires <= Date.now()) panels.delete(id);
-    }
+  function openPicker(models, saved, locale) {
+    const ticket = randomBytes(24).toString('base64url');
     while (panels.size >= 8) panels.delete(panels.keys().next().value);
-    panels.set(ticket, {
-      models: byId, expires: Date.now() + panelLifetime, en, requests: new Map(), busy: false,
+    panels.set(ticket, { models, expires: Date.now() + 30 * 60 * 1000 });
+    return reply(locale === 'en' ? 'Choose your default image model.' : '请选择默认绘图模型。', {
+      models: models.map(({ id, name, published, supportsEdit, supportsGenerate }) =>
+        ({ id, name, published, supportsEdit, supportsGenerate })),
+      ticket, locale, ...preference(models, saved),
     });
-    const result = reply(en ? 'Choose your image settings, then click Generate.' : '请在绘图卡片里选择模型并点击「生成」。', {
-      models: models.map(({ id, name, protocol, published, sizes, aspectRatios, qualities, supportsEdit, supportsGenerate }) =>
-        ({ id, name, protocol, published, sizes, aspectRatios, qualities, supportsEdit, supportsGenerate })),
-      ticket, defaultModel, locale: args.locale,
-      prompt: typeof args.prompt === 'string' ? args.prompt.slice(0, 32000) : '',
-      modelId: byId.has(args.modelId) ? args.modelId : defaultModel,
-    });
-    result._meta = { ui: { resourceUri: imageResource.uri } };
-    return result;
   }
 
-  async function start(panel, args) {
-    const existing = panel.requests.get(args.requestId);
-    if (existing) return reply('ZenMux', { jobUri: existing });
-    if (panel.busy || inFlight >= 3) {
-      return reply(panel.en ? 'A generation is in progress.' : '图片正在生成中，请稍候。', { error: 'busy' }, true);
-    }
-    if (!validateRequest(args, panel)) {
-      return reply(panel.en ? 'Check the prompt, model options and image count.' : '请检查提示词、绘图参数和图片数量。', { error: 'invalid' }, true);
-    }
-    panel.busy = true;
-    inFlight++;
-    const release = () => {
-      inFlight--;
-      panel.busy = false;
-    };
-    try {
-      const models = args.models.map(choice => panel.models.get(choice.id));
-      const { worker, uri } = await launchWorker(env, { models, args, en: panel.en });
-      panel.requests.set(args.requestId, uri);
-      worker.once('exit', () => {
-        release();
-        expireImageJob(env, uri);
-      });
-      return reply('ZenMux', { jobUri: uri });
-    } catch {
-      release();
-      return reply(panel.en ? 'Could not start Image Studio.' : '无法启动绘图任务。', { error: 'unavailable' }, true);
-    }
-  }
-
-  async function call(name, args = {}) {
-    if (!args || typeof args !== 'object' || Array.isArray(args)) return reply('Invalid arguments.', { error: 'invalid' }, true);
+  async function saveDefault(args) {
     const panel = panels.get(args.ticket);
-    const en = panel?.en ?? (args.locale === 'en');
-    if (name !== 'zenmux_image_studio' && (!panel || panel.expires <= Date.now())) {
-      return reply('请重新打开 ZenMux 绘图卡片。 Reopen ZenMux Image Studio.', { error: 'expired' }, true);
-    }
+    if (!panel || panel.expires <= Date.now()) return failure('expired', '请重新打开图片模型选择器。 Reopen the image model picker.');
+    if (args.model !== '' && !panel.models.some(m => m.id === args.model)) return failure('model', 'Unknown image model.');
+    const saved = args.model === '' ? {} : { id: args.model };
+    await atomicJson(file, saved);
+    return reply('ZenMux', preference(panel.models, saved));
+  }
+
+  async function submit(args, catalog, saved, en, requestId) {
+    const resolved = resolveInput(args, catalog, saved);
+    if (!resolved) return failure('invalid', en
+      ? 'Check the prompt, model and settings. Use list_models to check capabilities.'
+      : '请检查画面描述、模型和参数。可查询模型列表确认支持的尺寸和编辑能力。');
+    const { models, input } = resolved;
+    const requestKey = requestId && createHash('sha256').update(JSON.stringify([
+      env.ZENMUX_API_BASE_URL, requestId, models.map(m => m.id), input, args.images,
+    ])).digest('base64url').slice(0, 32);
+    if (inFlight >= 3) return failure('busy', en ? 'Other requests are still running.' : '已有任务正在生成，请稍候。');
+    if (args.images?.length) input.reference = await readReference(args.images[0]);
+    const { worker, id } = await launchWorker(env, { models, input, en, requestKey });
+    inFlight++;
+    worker.once('exit', () => { inFlight--; });
+    return resultFor(env, id, en);
+  }
+
+  async function call(name, args = {}, meta = {}) {
+    if (!args || typeof args !== 'object' || Array.isArray(args)) return failure('invalid', 'Invalid arguments.');
+    const en = args.locale === 'en';
+    const login = () => failure('login', en ? 'Send “Connect ZenMux” to sign in.' : '请在聊天里发送「连接 ZenMux」完成授权。');
     try {
-      if (!(await oauthStatus(env)).signedIn) {
-        return reply(en ? 'Send “Connect ZenMux” to sign in.' : '请在聊天里发送「连接 ZenMux」完成授权。', { error: 'login' }, true);
+      if (!(await oauthStatus(env)).signedIn) return login();
+      if (name === 'zenmux_image_default') return await saveDefault(args);
+      if (name === 'zenmux_image_status') return await resultFor(env, args.task_id, en);
+      await cleanImageJobs(env);
+      const models = await loadImageCatalog(env);
+      const saved = await readOptional(file);
+      if (name === 'zenmux_choose_image_model') return openPicker(models, saved, args.locale);
+      if (name !== 'zenmux_imagegen') return failure('invalid', 'Unknown tool.');
+      if (args.list_models === true) {
+        const info = { ...preference(models, saved), models };
+        return reply(JSON.stringify(info), info);
       }
-      if (name === 'zenmux_image_studio') return await open(args);
-      if (name === 'zenmux_image_generate') return await start(panel, args);
-      if (name === 'zenmux_image_default' && panel.models.has(args.model)) {
-        await atomicJson(preference, { id: args.model });
-        return reply(en ? 'Default image model saved.' : '已保存默认绘图模型。', { defaultModel: args.model });
-      }
-      return reply(en ? 'Unknown image model.' : '找不到该绘图模型。', { error: 'model' }, true);
+      const requestId = args.request_id || meta?.['workbuddy.ai/messageId'] || meta?.['workbuddy.ai/requestId'];
+      return await submit(args, models, saved, en, requestId);
     } catch (error) {
-      if (error?.code === 'AUTH_REQUIRED') {
-        return reply(en ? 'Reconnect ZenMux to load image models.' : '请重新连接 ZenMux，再打开绘图卡片。', { error: 'login' }, true);
-      }
-      return reply(en ? 'Could not open the image catalog or save preferences.' : '加载图片模型或保存偏好失败。', { error: 'unavailable' }, true);
+      if (error?.code === 'AUTH_REQUIRED') return login();
+      if (error?.code === 'INVALID_IMAGE') return failure('reference', en
+        ? 'Provide a local PNG, JPEG or WebP file up to 8 MiB.' : '请提供不超过 8 MiB 的本地 PNG、JPEG 或 WebP 图片。');
+      return failure('unavailable', en ? 'ZenMux is unavailable. Check usage before retrying.' : 'ZenMux 暂时不可用，请先核对用量再重试。');
     }
   }
 

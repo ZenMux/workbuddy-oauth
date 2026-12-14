@@ -1,4 +1,5 @@
 import { generateImages, ImageApiError } from './image-api.mjs';
+import { saveImage } from './image-files.mjs';
 import { createImageJob } from './image-results.mjs';
 
 function imageError(error) {
@@ -17,38 +18,34 @@ function imageError(error) {
   return reasons[error.code] || (error.status ? `绘图请求失败（HTTP ${error.status}）。` : '绘图请求失败。');
 }
 
-async function runModel(model, choice, args, job, en) {
+async function runModel(model, input, signal, en) {
   const result = { model: model.id, images: [] };
+  let saving = false;
   try {
-    const images = await generateImages(process.env, model, {
-      prompt: args.prompt.trim(), reference: args.reference, count: choice.count,
-      size: choice.size, quality: choice.quality, aspectRatio: choice.aspectRatio,
-    }, { signal: job.signal });
-    result.images = images;
-    if (images.length < choice.count) {
+    const images = await generateImages(process.env, model, input, { signal });
+    saving = true;
+    for (const image of images) {
+      result.images.push({ localPath: await saveImage(process.env, image) });
+    }
+    if (images.length < input.count) {
       result.error = en ? 'The model returned fewer images than requested.' : '模型返回的图片少于请求数量。';
     }
   } catch (error) {
-    if (error instanceof ImageApiError) result.error = en ? error.message : imageError(error);
+    if (saving) result.error = en ? 'Could not save the image. Check usage before retrying.' : '保存图片失败，请先核对用量再重试。';
+    else if (error instanceof ImageApiError) result.error = en ? error.message : imageError(error);
     else result.error = en ? 'Image request failed. Check your connection.' : '图片请求失败，请检查网络连接。';
   }
   return result;
 }
 
-// WorkBuddy can retire its stdio server as soon as the tool returns. Accept
-// exactly one validated request over IPC. Never put the prompt or reference
-// into command-line arguments or a persistent queue.
-process.once('message', async ({ models, args, en }) => {
-  const job = await createImageJob(process.env);
-  try {
-    await new Promise((resolve, reject) => {
-      process.send({ uri: job.uri }, error => error ? reject(error) : resolve());
-    });
-    if (process.connected) process.disconnect();
-    const results = await Promise.all(models.map((model, i) => runModel(model, args.models[i], args, job, en)));
-    await job.finish(results);
-  } catch {
-    await job.discard();
-    process.exitCode = 1;
-  }
+// One validated submission per worker. No automatic regeneration on failure.
+process.once('message', async ({ models, input, en, requestKey }) => {
+  const job = await createImageJob(process.env, requestKey);
+  await new Promise((resolve, reject) => {
+    process.send({ id: job.id }, error => error ? reject(error) : resolve());
+  });
+  if (process.connected) process.disconnect();
+  if (job.reused) return;
+  const results = await Promise.all(models.map(model => runModel(model, input, job.signal, en)));
+  await job.finish(results);
 });

@@ -2,8 +2,7 @@ import { createInterface } from 'node:readline';
 import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { createImageStudio, imageResource, imageTools } from './image-tools.mjs';
-import { readImageResource } from './image-results.mjs';
+import { createImageTools, imageResource, imageTools } from './image-tools.mjs';
 import { maxSelected, selectedModels } from './catalog.mjs';
 import { liveGateway, loadSelection, saveSelection } from './model-selection.mjs';
 import { readOptional, stateDirectory } from './storage.mjs';
@@ -12,7 +11,7 @@ const emptyInput = { type: 'object', additionalProperties: false };
 const resourceUri = 'ui://zenmux-workbuddy/models';
 const mimeType = 'text/html;profile=mcp-app';
 const resource = { uri: resourceUri, name: 'ZenMux 模型设置', mimeType };
-const studio = createImageStudio(process.env);
+const imageService = createImageTools(process.env);
 const widgets = new Map([
   [resource.uri, {
     resource,
@@ -60,7 +59,7 @@ const tools = [statusTool, modelsTool, saveTool, ...imageTools];
 
 async function readResource(uri) {
   const widget = widgets.get(uri);
-  if (!widget) return readImageResource(process.env, uri);
+  if (!widget) return;
   const text = await readFile(widget.file, 'utf8');
   return { ...widget.resource, text, _meta: { ui: { prefersBorder: true } } };
 }
@@ -87,8 +86,8 @@ function openPanel(snapshot) {
 
 function content(text, extra = {}) { return { content: [{ type: 'text', text }], ...extra }; }
 
-async function callTool({ name, arguments: args } = {}) {
-  if (imageTools.some(tool => tool.name === name)) return studio.call(name, args);
+async function callTool({ name, arguments: args, _meta } = {}) {
+  if (imageTools.some(tool => tool.name === name)) return imageService.call(name, args, _meta);
   if (name === statusTool.name) {
     return content(await connected()
       ? 'ZenMux connected. Select a ZenMux model for Responses.'

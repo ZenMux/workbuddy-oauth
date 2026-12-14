@@ -250,7 +250,7 @@ test('status connector advertises a read-only tool and reports disconnected with
   assert.equal(initialized.result.protocolVersion, '2025-03-26');
   assert.deepEqual(tools.result.tools.map(tool => tool.name), [
     'zenmux_connection_status', 'zenmux_choose_models', 'zenmux_save_models',
-    'zenmux_image_studio', 'zenmux_image_default', 'zenmux_image_generate',
+    'zenmux_imagegen', 'zenmux_image_status', 'zenmux_choose_image_model', 'zenmux_image_default',
   ]);
   assert.match(status.result.content[0].text, /^ZenMux disconnected/);
 });

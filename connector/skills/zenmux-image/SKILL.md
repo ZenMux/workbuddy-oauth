@@ -1,12 +1,14 @@
 ---
 name: zenmux-image
-description: 用 ZenMux 画图、上传参考图改图、比较多个绘图模型或设置默认绘图模型。Use for ZenMux Image Studio, image generation, edits, and model comparisons.
+description: ZenMux ImageGen。用户说「用 ZenMux 画一只纸船」时直接生成图片，也可改图、对比模型或「选择 ZenMux 绘图模型」。Generate and edit images with ZenMux in chat.
 ---
 
-Use the ZenMux MCP connector. For an image request, look up and call `mcp__zenmux__zenmux_image_studio` (server `zenmux`, tool `zenmux_image_studio`). Set `locale` to `zh` or `en` to match the request. Omit it for other languages. Pass the user's image description in `prompt` when given. If the user specified an exact model slug, include `modelId`. For an empty studio, omit the prompt.
+Use the ZenMux MCP server (`zenmux`). Match the user's language with `locale` (`zh` or `en`).
 
-The card is the control surface. Tell the user they can choose an image model, add a reference, or compare models, then click **生成图片** / **Generate**. The user submits the generation from the card. Keep image bytes, credentials, and internal tool data out of the conversation. Never submit, repeat or simulate a generation on behalf of the card.
-
-- To change the default image model, have the user choose a model in the card and click **设为默认** / **Set as default**. The chat model stays selected.
-- If the connector reports that login is required, ask the user to send **连接 ZenMux** or **Connect ZenMux** in the same plugin, then reopen the card after browser authorization.
-- If the studio tool is missing after a plugin update, advise reopening WorkBuddy and starting a new task with **＋ → 插件 → ZenMux**. If a card expired, open a fresh one with the same prompt.
+- **Draw or edit.** When the user asks ZenMux to create an image, call `mcp__zenmux__zenmux_imagegen` directly with the requested `prompt`. If they only say “用 ZenMux 画图” with no subject or context, ask what to draw. Do not open a card, ask about models, or require extra settings for a described image.
+- **Reference.** For an edit, pass `images` containing one absolute local path to the image the user supplied or explicitly selected, including a previous result. If unavailable, ask them to attach the file. Do not send unrelated files.
+- **Model.** Omit `model` by default. Use an exact ID for a one-off request. To resolve a name or answer a capabilities question, use `list_models: true` without submitting a prompt. Use `models` only for an explicit comparison. Generate one image unless the user requests more. Respect model capabilities and any spending limit.
+- **Deliver.** On success or partial success, use `present_files` once with `files` set to the returned absolute image paths. If unavailable, embed each image in Markdown with its absolute local path. Briefly report any failed models. Keep internal data and credentials out of chat.
+- **Pending.** When a task is pending, continue calling only `mcp__zenmux__zenmux_image_status` with the returned `task_id` until it finishes. Never resubmit a paid request automatically, switch to WorkBuddy ImageGen, or fall back to another provider.
+- **Preferences.** Only for “选择 ZenMux 绘图模型” or an explicit request to set the default, call `mcp__zenmux__zenmux_choose_image_model`. The user saves the default or resumes automatic selection there. Leave chat models unchanged.
+- **Sign-in.** If authorization is missing, ask the user to send “连接 ZenMux” or “Connect ZenMux” in the same plugin. Never ask for credentials.

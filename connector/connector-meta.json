@@ -4,16 +4,18 @@
   "type": "cli",
   "minWorkbuddyVersion": "5.0.0",
   "description": "Choose chat models and generate, edit or compare images with ZenMux.",
-  "description_zh": "在聊天里说「连接 ZenMux」完成授权。「选择 ZenMux 模型」管理对话模型，「用 ZenMux 画图」打开绘图卡片。",
-  "description_en": "Say “Connect ZenMux” to sign in. Use “Choose ZenMux models” for chat or “Open ZenMux Image Studio” for images.",
+  "description_zh": "在聊天里说「连接 ZenMux」完成授权。用「选择 ZenMux 模型」管理对话模型，也可以直接说「用 ZenMux 画一只纸船」。",
+  "description_en": "Say “Connect ZenMux” to sign in. Choose your chat models or ask ZenMux to draw a paper boat.",
   "examples_zh": [
     "选择 ZenMux 模型",
-    "用 ZenMux 画图",
+    "用 ZenMux 画一只纸船",
+    "选择 ZenMux 绘图模型",
     "检查 ZenMux 的连接状态"
   ],
   "examples_en": [
     "Choose ZenMux models",
-    "Open ZenMux Image Studio",
+    "Use ZenMux to draw a paper boat",
+    "Choose a ZenMux image model",
     "Check my ZenMux connection status"
   ]
 }

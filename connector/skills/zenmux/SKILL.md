@@ -3,7 +3,7 @@ name: zenmux
 description: 在聊天里输入「选择 ZenMux 模型」打开模型选择卡片，也可以说「连接 ZenMux」或「查看 ZenMux 连接状态」。
 ---
 
-For ZenMux image generation, reference image edits, comparisons or the default image model, use the `zenmux-image` skill and its Image Studio card.
+For ZenMux image requests, follow the `zenmux-image` skill. Use `zenmux_imagegen` directly for generation and edits. Use `zenmux_choose_image_model` only for image model preferences. Never fall back to the built-in ImageGen for a ZenMux request.
 
 When the user says「选择 ZenMux 模型」or asks to add or remove ZenMux chat models, use the ZenMux MCP App. Look up and call `mcp__zenmux__zenmux_choose_models` (server `zenmux`, tool `zenmux_choose_models`) with `locale` set to `en` for English requests or `zh` for Chinese requests. For other languages, omit `locale` to follow the host. The host displays the interactive model picker. Give a brief instruction to click “Save to WorkBuddy” (保存到 WorkBuddy) and reopen the model picker. Keep the raw tool data out of the conversation. Leave selection and saving to the user in the card. If the user specifically requests browser settings, the tool is unavailable, or the card cannot be displayed, run the bundled `scripts/authorize.py models` with Python 3 and present its loopback URL as a clickable **选择 ZenMux 模型** link. Do not start OAuth just to open settings.
 

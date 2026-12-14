@@ -4,6 +4,7 @@ import { createOAuthTransport } from './oauth-network.mjs';
 import { ImageApiError, imageModelId, imageToken, vertexBaseUrl } from './image-catalog.mjs';
 
 export { ImageApiError };
+export { checkedImage, decodeImage, maxReference, maxOutput };
 
 const maxReference = 8 * 1024 * 1024;
 const maxOutput = 24 * 1024 * 1024;
