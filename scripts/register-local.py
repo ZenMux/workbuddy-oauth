@@ -41,6 +41,11 @@ pack = json.loads(subprocess.check_output(
     cwd=source, text=True,
 ))
 archive = assets / pack[0]["filename"]
+# Bundle a local runtime for the login skill so it can generate a URL even
+# before WorkBuddy has run the connector's npm init action.
+runtime = assets / "runtime"
+shutil.copytree(source / "src", runtime / "src", dirs_exist_ok=True)
+shutil.copytree(source / "node_modules" / "undici", runtime / "node_modules" / "undici", dirs_exist_ok=True)
 shutil.copytree(source / "connector" / "skills", plugin / "skills", dirs_exist_ok=True)
 (assets / "assets").mkdir(exist_ok=True)
 shutil.copyfile(source / "connector" / "icon.svg", assets / "assets" / "icon.svg")
@@ -48,7 +53,7 @@ shutil.copyfile(source / "connector" / "icon.svg", assets / "assets" / "icon.svg
 write_json(owner, {
     "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
     "name": plugin_name,
-    "version": "1.1.0",
+    "version": "1.2.0",
     "description": "Sign in to ZenMux and use GPT-5 through OpenAI Responses.",
     "author": {"name": "ZenMux"},
     "homepage": "https://zenmux.ai",

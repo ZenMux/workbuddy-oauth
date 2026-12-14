@@ -14,7 +14,7 @@ import { configureModels, model as oauthModel } from '../src/models.mjs';
 const execute = promisify(execFile);
 const entry = fileURLToPath(new URL('../src/cli.mjs', import.meta.url));
 
-test('WorkBuddy auth command completes PKCE, rotates tokens, streams Responses and removes only its model', { timeout: 15000 }, async t => {
+for (const loginCommand of ['auth', 'login']) test(`WorkBuddy ${loginCommand} completes PKCE, rotates tokens, streams Responses and removes only its model`, { timeout: 15000 }, async t => {
   const tmp = await mkdtemp(join(tmpdir(), 'zenmux-workbuddy-test-'));
   const modelPath = join(tmp, 'models.json');
   const previous = { id: 'openai/gpt-5', vendor: 'other-provider' };
@@ -57,12 +57,13 @@ test('WorkBuddy auth command completes PKCE, rotates tokens, streams Responses a
     await rm(tmp, { recursive: true, force: true });
   });
 
-  const auth = spawn(process.execPath, [entry, 'auth'], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+  const auth = spawn(process.execPath, [entry, loginCommand], { env, stdio: ['ignore', 'pipe', 'pipe'] });
   const exited = once(auth, 'exit');
   const [line] = await Promise.race([
     once(auth.stdout, 'data'),
     exited.then(([code]) => { throw new Error('Auth exited before returning a URL: ' + code); }),
   ]);
+  if (loginCommand === 'login') assert.equal((await exited)[0], 0);
   const authorize = new URL(line.toString().trim());
   assert.equal(authorize.pathname, '/oauth/authorize');
   assert.equal(authorize.searchParams.get('code_challenge_method'), 'S256');
@@ -74,7 +75,12 @@ test('WorkBuddy auth command completes PKCE, rotates tokens, streams Responses a
   callback.searchParams.set('state', authorize.searchParams.get('state'));
   assert.equal((await fetch(callback)).status, 200);
   assert.equal((await exited)[0], 0);
-  assert.match((await run('status')).stdout, /^ZenMux connected/);
+  let status;
+  for (let attempt = 0; attempt < 20 && !status; attempt++) {
+    status = await run('status').then(result => result.stdout, () => null);
+    if (!status) await new Promise(resolve => setTimeout(resolve, 50));
+  }
+  assert.match(status || '', /^ZenMux connected/);
 
   const token = new URLSearchParams(requests[0].data);
   assert.equal(createHash('sha256').update(token.get('code_verifier')).digest('base64url'), authorize.searchParams.get('code_challenge'));

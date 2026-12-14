@@ -29,12 +29,13 @@ async function daemon(mode) {
     await new Promise(resolve => process.send({ ready: true }, resolve));
     process.disconnect();
   }
-  if (mode === 'login') {
+  if (mode === 'login' || mode === 'login-link') {
     await oauthLogin(env, {
       log: () => {},
       onAuthorize: url => new Promise((resolve, reject) => {
         process.send({ url }, error => {
           if (error) { reject(error); return; }
+          if (mode === 'login-link' && process.connected) process.disconnect();
           resolve();
         });
       }),
@@ -74,9 +75,9 @@ async function daemon(mode) {
   }
 }
 
-async function startAuth() {
+async function startAuth({ linkOnly = false } = {}) {
   if (!oauthConfig(env).clientId || oauthConfig(env).clientId.startsWith('REPLACE_')) throw new Error('Set ZENMUX_WORKBUDDY_CLIENT_ID to the registered WorkBuddy OAuth client.');
-  const child = fork(fileURLToPath(import.meta.url), ['_daemon', 'login'], {
+  const child = fork(fileURLToPath(import.meta.url), ['_daemon', linkOnly ? 'login-link' : 'login'], {
     detached: true, stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
   });
   await new Promise((resolve, reject) => {
@@ -93,6 +94,12 @@ async function startAuth() {
       if (message.url) {
         clearTimeout(timer);
         console.log(message.url);
+        if (linkOnly) {
+          child.unref();
+          child.channel?.unref();
+          resolve();
+          return;
+        }
         timer = setTimeout(() => {
           child.kill();
           reject(new Error('ZenMux authorization timed out.'));
@@ -110,6 +117,14 @@ async function startAuth() {
 const command = process.argv[2];
 try {
   if (command === 'auth') await startAuth();
+  else if (command === 'login') {
+    const record = await readOptional(recordFile);
+    if ((await oauthStatus(env)).signedIn && await contact(record, 'health')) {
+      console.log('ZenMux connected');
+    } else {
+      await startAuth({ linkOnly: true });
+    }
+  }
   else if (command === 'status') {
     const status = await oauthStatus(env);
     const record = await readOptional(recordFile);
@@ -125,7 +140,7 @@ try {
   else if (command === 'serve' || command === '_daemon') {
     await locked(oauthConfig(env), () => daemon(command === 'serve' ? 'restore' : process.argv[3]), 'lifecycle.lock');
   }
-  else throw new Error('Use zenmux-workbuddy auth, status, logout, or serve.');
+  else throw new Error('Use zenmux-workbuddy login, auth, status, logout, or serve.');
 } catch (error) {
   console.error(error.message);
   process.exitCode = 1;
