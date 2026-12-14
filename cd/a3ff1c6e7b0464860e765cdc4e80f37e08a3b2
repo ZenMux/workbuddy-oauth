@@ -1,0 +1,55 @@
+.gitignore
+  s_a947bab1dad7de::t_96c35fcb621c23 1
+README.md
+  s_a947bab1dad7de::t_c311639a17087b 1-36
+connector/cli.json
+  s_a947bab1dad7de::t_5fd65ccae2efd1 1-29
+connector/connector-meta.json
+  s_a947bab1dad7de::t_81239ea8ce0f6b 1-11
+connector/icon.svg
+  s_a947bab1dad7de::t_a9f4bcb641201d 1-9
+connector/skills/zenmux/SKILL.md
+  s_a947bab1dad7de::t_204ed296564f64 1-6
+docs/oauth-client-registration.json
+  s_a947bab1dad7de::t_c1b279f2109fa9 1-7
+package-lock.json
+  s_a947bab1dad7de::t_b1c5d16c56d89b 1-30
+package.json
+  s_a947bab1dad7de::t_b5dc6958e9d063 1-12
+scripts/register-local.py
+  s_a947bab1dad7de::t_29cacc2281c1e9 1-75
+src/cli.mjs
+  s_a947bab1dad7de::t_4b482f923a3744 1-132
+src/gateway.mjs
+  s_a947bab1dad7de::t_c53bac63bc4c80 1-127
+src/login-environment.mjs
+  s_a947bab1dad7de::t_023dbb92418d87 1-4
+src/models.mjs
+  s_a947bab1dad7de::t_f7cac10b5b740b 1-36
+src/oauth-completion.mjs
+  s_a947bab1dad7de::t_836676dcef8f78 1-21
+src/oauth-network.mjs
+  s_a947bab1dad7de::t_3dde4d9023b826 1-99
+src/oauth.mjs
+  s_a947bab1dad7de::t_6eae54ae6ec012 1-226
+src/storage.mjs
+  s_a947bab1dad7de::t_69c3a3e4d1d765 1-29
+test/connector.test.mjs
+  s_a947bab1dad7de::t_f214dac5e76d51 1-119
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "cda3ff1c6e7b0464860e765cdc4e80f37e08a3b2",
+  "prompts": {},
+  "sessions": {
+    "s_a947bab1dad7de": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2731c-c3c5-7f81-857b-635ebe711193",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "箕宿 <jixiu.zlw@antgroup.com>"
+    }
+  }
+}
