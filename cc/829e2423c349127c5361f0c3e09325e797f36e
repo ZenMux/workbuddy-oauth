@@ -1,0 +1,35 @@
+README.md
+  s_a947bab1dad7de::t_9a842970f700f8 70-71,234
+  s_a947bab1dad7de::t_21e3779f6f8184 235
+test/connector.test.mjs
+  s_a947bab1dad7de::t_2f235555f4df68 14,201-204,215-219,228-262
+  s_a947bab1dad7de::t_cf2953a0b2be23 263-264
+src/gateway.mjs
+  s_a947bab1dad7de::t_a3886c23d694a4 100
+  s_a947bab1dad7de::t_9a842970f700f8 9-16,98-99
+scripts/register-local.py
+  s_a947bab1dad7de::t_a3886c23d694a4 88
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "cc829e2423c349127c5361f0c3e09325e797f36e",
+  "prompts": {},
+  "sessions": {
+    "s_a947bab1dad7de": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2731c-c3c5-7f81-857b-635ebe711193",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "箕宿 <jixiu.zlw@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_2f235555f4df68": 136,
+    "t_7dccaee8a85b8f": 136,
+    "t_9a842970f700f8": 136,
+    "t_a3886c23d694a4": 134,
+    "t_fa551b0c146231": 133
+  }
+}
