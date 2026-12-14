@@ -1,6 +1,6 @@
 {
   "name": "@zenmux/workbuddy-oauth",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "private": true,
   "description": "ZenMux OAuth model access for WorkBuddy",
   "type": "module",

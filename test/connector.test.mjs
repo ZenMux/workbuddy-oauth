@@ -117,3 +117,28 @@ test('configuration refuses to overwrite an unmanaged entry using the OAuth mode
   await assert.rejects(configureModels({ ZENMUX_WORKBUDDY_MODELS_PATH: path }, { origin: 'http://127.0.0.1:12345' }), /already has/);
   assert.equal(await readFile(path, 'utf8'), original);
 });
+
+test('status connector advertises a read-only tool and reports disconnected without credentials', async t => {
+  const tmp = await mkdtemp(join(tmpdir(), 'zenmux-workbuddy-mcp-'));
+  t.after(() => rm(tmp, { recursive: true, force: true }));
+  const cli = fileURLToPath(new URL('../src/mcp-status.mjs', import.meta.url));
+  const child = spawn(process.execPath, [cli], {
+    env: { ...process.env, ZENMUX_WORKBUDDY_HOME: tmp },
+    stdio: ['pipe', 'pipe', 'ignore'],
+  });
+  const closed = once(child, 'close');
+  let stdout = '';
+  child.stdout.setEncoding('utf8').on('data', chunk => { stdout += chunk; });
+  const messages = [
+    { id: 1, method: 'initialize', params: { protocolVersion: '2025-03-26' } },
+    { method: 'notifications/initialized' },
+    { id: 2, method: 'tools/list' },
+    { id: 3, method: 'tools/call', params: { name: 'zenmux_connection_status' } },
+  ];
+  child.stdin.end(messages.map(message => JSON.stringify({ jsonrpc: '2.0', ...message })).join('\n') + '\n');
+  assert.equal((await closed)[0], 0);
+  const [initialized, tools, status] = stdout.trim().split('\n').map(JSON.parse);
+  assert.equal(initialized.result.protocolVersion, '2025-03-26');
+  assert.deepEqual(tools.result.tools.map(tool => tool.name), ['zenmux_connection_status']);
+  assert.match(status.result.content[0].text, /^ZenMux disconnected/);
+});
