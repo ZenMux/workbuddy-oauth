@@ -2,7 +2,7 @@ import { createInterface } from 'node:readline';
 import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { maxSelected } from './catalog.mjs';
+import { maxSelected, selectedModels } from './catalog.mjs';
 import { liveGateway, loadSelection, saveSelection } from './model-selection.mjs';
 import { readOptional, stateDirectory } from './storage.mjs';
 
@@ -20,7 +20,8 @@ const statusTool = {
 };
 const modelsTool = {
   name: 'zenmux_choose_models',
-  description: 'Open the interactive ZenMux Responses model picker for WorkBuddy.',
+  title: '选择 ZenMux 模型',
+  description: '选择 ZenMux 模型。Open the interactive Responses model picker in WorkBuddy and let the user choose models.',
   inputSchema: emptyInput,
   annotations: { readOnlyHint: true },
   _meta: { ui: { resourceUri } },
@@ -32,6 +33,7 @@ const saveTool = {
     type: 'object',
     properties: {
       ticket: { type: 'string' },
+      useDefaults: { type: 'boolean' },
       ids: { type: 'array', maxItems: maxSelected, uniqueItems: true, items: { type: 'string' } },
     },
     required: ['ticket', 'ids'], additionalProperties: false,
@@ -49,6 +51,16 @@ async function connected() {
 }
 
 const panels = new Map();
+function openPanel(snapshot) {
+  for (const [ticket, panel] of panels) {
+    if (panel.expires <= Date.now()) panels.delete(ticket);
+  }
+  while (panels.size >= 8) panels.delete(panels.keys().next().value);
+  const ticket = randomBytes(24).toString('base64url');
+  panels.set(ticket, { snapshot, expires: Date.now() + 600000 });
+  return ticket;
+}
+
 function content(text, extra = {}) { return { content: [{ type: 'text', text }], ...extra }; }
 
 async function callTool({ name, arguments: args } = {}) {
@@ -59,24 +71,32 @@ async function callTool({ name, arguments: args } = {}) {
   }
   if (name === modelsTool.name) {
     const snapshot = await loadSelection(process.env);
-    for (const [ticket, panel] of panels) if (panel.expires <= Date.now()) panels.delete(ticket);
-    while (panels.size >= 8) panels.delete(panels.keys().next().value);
-    const ticket = randomBytes(24).toString('base64url');
-    panels.set(ticket, { snapshot, expires: Date.now() + 600000 });
+    const ticket = openPanel(snapshot);
     return content('在 ZenMux 模型设置卡片搜索、勾选并保存。', {
       _meta: { ui: { resourceUri } },
       structuredContent: {
         models: snapshot.models.map(({ id, name, published }) => ({ id, name, published })),
         selected: snapshot.selected.map(model => model.id),
+        defaults: selectedModels(snapshot.models).map(model => model.id),
+        auto: snapshot.previous === undefined,
         max: maxSelected, ticket,
       },
     });
   }
   const panel = panels.get(args?.ticket);
   if (!panel || panel.expires <= Date.now()) throw new Error('设置卡片已失效，请重新打开。');
-  await saveSelection(process.env, panel.snapshot, args.ids);
+  const { snapshot } = panel;
+  if (args.useDefaults !== undefined && typeof args.useDefaults !== 'boolean') {
+    throw new Error('Invalid selection mode.');
+  }
+  const selected = await saveSelection(process.env, snapshot, args.ids, { useDefaults: args.useDefaults });
   panels.delete(args.ticket);
-  return content('已保存。请重新打开 WorkBuddy 的模型选择器。', { structuredContent: { saved: true } });
+  return content('已保存。请重新打开 WorkBuddy 的模型选择器。', {
+    structuredContent: {
+      saved: true, selected: selected.map(model => model.id),
+      auto: snapshot.previous === undefined, ticket: openPanel(snapshot),
+    },
+  });
 }
 
 const protocols = new Set(['2024-11-05', '2025-03-26', '2025-06-18', '2025-11-25']);
@@ -98,7 +118,7 @@ async function handle(input) {
       write({ ...base, result: {
         protocolVersion: protocols.has(requested) ? requested : '2025-03-26',
         capabilities: { tools: {}, resources: {} },
-        serverInfo: { name: 'zenmux-workbuddy', version: '0.0.5' },
+        serverInfo: { name: 'zenmux-workbuddy', version: '0.0.6' },
       } });
       break;
     }

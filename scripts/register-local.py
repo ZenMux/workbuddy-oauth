@@ -47,6 +47,10 @@ archive = assets / pack[0]["filename"]
 runtime = assets / "runtime"
 shutil.copytree(source / "src", runtime / "src", dirs_exist_ok=True)
 shutil.copytree(source / "node_modules" / "undici", runtime / "node_modules" / "undici", dirs_exist_ok=True)
+# Older installations may still launch the former root-level entry on upgrade.
+legacy_entry = assets / "mcp-status.mjs"
+if legacy_entry.is_file():
+    legacy_entry.write_text("import './runtime/src/mcp-status.mjs';\n")
 retired = plugin / "skills" / "zenmux-login"
 if retired.exists():
     # Retain the previous skill outside the plugin scan directory.
@@ -60,7 +64,7 @@ shutil.copyfile(source / "connector" / "icon.svg", assets / "assets" / "icon.svg
 write_json(owner, {
     "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
     "name": plugin_name,
-    "version": "1.5.2",
+    "version": "1.6.0",
     "description": "在聊天里说「连接 ZenMux」完成授权。默认添加最新的 Responses 模型；说「选择 ZenMux 模型」可自定义列表。",
     "author": {"name": "ZenMux"},
     "homepage": "https://zenmux.ai",

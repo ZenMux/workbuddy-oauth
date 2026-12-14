@@ -30,12 +30,17 @@ export async function loadSelection(env, getGateway = () => liveGateway(env)) {
   return { gateway, models, previous, selected: selectedModels(models, previous) };
 }
 
-export async function saveSelection(env, snapshot, ids, getGateway = () => liveGateway(env)) {
+export async function saveSelection(env, snapshot, ids, options = {}) {
+  const { useDefaults = false, getGateway = () => liveGateway(env) } = options;
   if (!Array.isArray(ids) || ids.length > maxSelected ||
       ids.some(id => typeof id !== 'string') || new Set(ids).size !== ids.length) {
     throw new Error('模型选择无效。');
   }
-  const selected = selectedModels(snapshot.models, ids);
+  const choice = useDefaults ? undefined : ids;
+  const selected = selectedModels(snapshot.models, choice);
+  if (useDefaults && selected.some(model => !ids.includes(model.id))) {
+    throw new Error('默认列表已变更，请重新打开模型设置。');
+  }
   if (selected.length !== ids.length) throw new Error('所选模型不在当前 Responses 目录。');
   await locked(oauthConfig(env), async () => {
     const gateway = await getGateway();
@@ -47,8 +52,17 @@ export async function saveSelection(env, snapshot, ids, getGateway = () => liveG
     if (JSON.stringify(current?.ids) !== JSON.stringify(snapshot.previous)) {
       throw new Error('模型选择已在其他页面更新，请重新打开模型设置。');
     }
-    await configureModels(env, gateway, selected);
-    await atomicJson(path, { ids });
+    // Store the preference before replacing the WorkBuddy file. If the
+    // replacement fails, restore the previous preference for the next sync.
+    await atomicJson(path, { ids: choice });
+    try {
+      await configureModels(env, gateway, selected);
+    } catch (error) {
+      await atomicJson(path, current ?? {});
+      throw error;
+    }
+    snapshot.selected = selected;
+    snapshot.previous = choice;
   }, 'lifecycle.lock');
   return selected;
 }

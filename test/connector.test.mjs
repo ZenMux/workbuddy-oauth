@@ -158,6 +158,8 @@ for (const loginCommand of ['auth', 'login']) test(`WorkBuddy ${loginCommand} co
     assert.equal((await rpc('resources/read', { uri })).contents[0].mimeType, 'text/html;profile=mcp-app');
     const panel = (await rpc('tools/call', { name: 'zenmux_choose_models' })).structuredContent;
     assert.deepEqual(panel.selected, ['openai/gpt-5']);
+    assert.equal(panel.auto, false);
+    assert.deepEqual(panel.defaults, ['openai/newest', 'deepseek/second', 'google/third']);
     assert.ok(!JSON.stringify(panel).includes('mock-access'));
     const invalid = await rpc('tools/call', { name: 'zenmux_save_models', arguments: { ticket: panel.ticket, ids: ['unknown/no-model'] } });
     assert.equal(invalid.isError, true);
@@ -167,6 +169,17 @@ for (const loginCommand of ['auth', 'login']) test(`WorkBuddy ${loginCommand} co
     assert.equal(again.isError, true);
     const updated = JSON.parse(await readFile(modelPath, 'utf8'));
     assert.deepEqual(updated.availableModels, [previous.id, oauthModel, modelPrefix + 'openai/newest']);
+    const reset = await rpc('tools/call', {
+      name: 'zenmux_save_models',
+      arguments: { ticket: savedPanel.structuredContent.ticket, ids: panel.defaults, useDefaults: true },
+    });
+    assert.equal(reset.structuredContent.auto, true);
+    assert.deepEqual(reset.structuredContent.selected, panel.defaults);
+    const reloaded = await rpc('tools/call', { name: 'zenmux_choose_models' });
+    assert.equal(reloaded.structuredContent.auto, true);
+    assert.deepEqual(reloaded.structuredContent.selected, panel.defaults);
+    const restored = JSON.parse(await readFile(modelPath, 'utf8'));
+    assert.deepEqual(restored.availableModels, saved.availableModels);
   } finally {
     mcp.stdin.end();
     await mcpExit;

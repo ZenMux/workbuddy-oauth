@@ -115,8 +115,7 @@ export async function startModelSettings(env, getGateway, announce) {
       }
       if (requestOrigin === 'null') res.setHeader('access-control-allow-origin', 'null');
       const ids = [...new Set(form.getAll('model'))];
-      selection.selected = await saveSelection(env, selection, ids, getGateway);
-      selection.previous = ids;
+      await saveSelection(env, selection, ids, { getGateway });
       send(200, '已保存 ' + ids.length + ' 个模型。请重新打开 WorkBuddy 的模型选择器。');
     } catch {
       send(500, '保存未完成。请检查 WorkBuddy 模型配置，或重新打开设置页后重试。');
