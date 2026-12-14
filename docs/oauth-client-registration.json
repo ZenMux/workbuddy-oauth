@@ -3,5 +3,5 @@
   "slug": "workbuddy-oauth",
   "redirectUris": ["http://127.0.0.1/callback"],
   "allowedScopes": ["inference:invoke", "offline_access"],
-  "supportedModels": ["openai/gpt-5"]
+  "supportedModels": []
 }

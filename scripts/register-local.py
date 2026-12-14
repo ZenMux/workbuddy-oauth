@@ -60,8 +60,8 @@ shutil.copyfile(source / "connector" / "icon.svg", assets / "assets" / "icon.svg
 write_json(owner, {
     "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
     "name": plugin_name,
-    "version": "1.3.1",
-    "description": "在聊天里说「连接 ZenMux」，打开授权链接登录。授权后，在模型选择器中选择 ZenMux · GPT-5。",
+    "version": "1.4.0",
+    "description": "在聊天里说「连接 ZenMux」完成授权。默认添加最新的 Responses 模型；说「选择 ZenMux 模型」可自定义列表。",
     "author": {"name": "ZenMux"},
     "homepage": "https://zenmux.ai",
     "extensions": {"ai.workbuddy": {
@@ -75,8 +75,8 @@ write_json(owner, {
         "display": {
             "displayName": {"zh": "ZenMux 模型接入", "en": "ZenMux Model Access"},
             "description": {
-                "zh": "在聊天里说「连接 ZenMux」，打开授权链接登录。授权后，在模型选择器中选择 ZenMux · GPT-5。",
-                "en": "Say “Connect ZenMux” in chat and open the authorization link. Then select ZenMux · GPT-5 in the model picker.",
+                "zh": "在聊天里说「连接 ZenMux」完成授权。默认添加最新的 Responses 模型；说「选择 ZenMux 模型」可自定义列表。",
+                "en": "Say “Connect ZenMux” in chat to authorize access. The latest Responses models are added by default. Say “Choose ZenMux models” to edit the list.",
             },
         },
     }},

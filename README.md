@@ -1,6 +1,6 @@
 # ZenMux for WorkBuddy
 
-Prototype for a WorkBuddy-managed CLI connector. Users install the connector and authorize ZenMux in WorkBuddy. The connector runs OAuth PKCE, adds **ZenMux · GPT-5** to WorkBuddy's model configuration, and forwards Responses requests through an authenticated loopback gateway. Only the local gateway key is written to WorkBuddy's model file. OAuth tokens stay in the connector's private state directory. Upstream requests carry `X-Title: workbuddy`.
+Prototype for a WorkBuddy-managed CLI connector. Users install the connector and authorize ZenMux in WorkBuddy. The connector runs OAuth PKCE, adds the three newest text models with confirmed Responses support to WorkBuddy's model configuration, and forwards Responses requests through an authenticated loopback gateway. Only the local gateway key is written to WorkBuddy's model file. OAuth tokens stay in the connector's private state directory. Upstream requests carry `X-Title: workbuddy`.
 
 ## Install from WorkBuddy
 
@@ -14,7 +14,7 @@ The workflow for WorkBuddy's `plugin-creator` skill is:
 
 1. Clone this repository. From the checkout, run `npm ci --ignore-scripts` to install the published dependencies from the lockfile, then run `npm test`.
 2. Run `python3 scripts/register-local.py`. It packs this checkout into a local `.tgz`, configures WorkBuddy to install the CLI from that file, and registers **ZenMux Model Access** in the local marketplace. If this Mac needs an existing SOCKS5 proxy to reach ZenMux, set `ZENMUX_WORKBUDDY_SOCKS_PROXY` for this command.
-3. In a new WorkBuddy task, open **+ → Plugins → ZenMux Model Access**, then type **连接 ZenMux**. Open the **授权 ZenMux** link returned in the conversation and approve the request in your browser. Then reopen the conversation model picker and select **ZenMux · GPT-5**. The plugin detail page is under **Discover → Plugins → My plugins → ZenMux Model Access**.
+3. In a new WorkBuddy task, open **+ → Plugins → ZenMux Model Access**, then type **连接 ZenMux**. Open the **授权 ZenMux** link returned in the conversation and approve the request in your browser. Then reopen the conversation model picker and select a ZenMux model. Say **选择 ZenMux 模型** to open local settings, where you can choose up to 12 models. The plugin detail page is under **Discover → Plugins → My plugins → ZenMux Model Access**.
 4. Send a short test prompt. Use the plugin's logout action to revoke the grant and remove its model entry.
 
 The registration helper targets the macOS desktop client. It adds a plugin to the local marketplace and does not start OAuth or send a model request. Chat authorization uses the bundled ZenMux skill. Model inference uses WorkBuddy’s native Responses requests through the local gateway. Existing WorkBuddy API-key configurations are kept. The plugin currently requires a running local gateway to answer model requests.
@@ -24,7 +24,7 @@ The registration helper targets the macOS desktop client. It adds a plugin to th
 - Install dependencies with `npm ci` and run `npm test`.
 - Use a dedicated ZenMux OAuth client registered with the settings in `docs/oauth-client-registration.json`. Set its client ID as `ZENMUX_WORKBUDDY_CLIENT_ID`. The prototype does not register a client or reuse an existing application's client ID.
 - Use `ZENMUX_WORKBUDDY_MODELS_PATH` to test against a separate WorkBuddy model file. The default targets the domestic desktop app at `~/.workbuddy/models.json`. The OAuth entry uses a separate local model ID, so it can coexist with a manually configured GPT-5.
-- Run `node src/cli.mjs auth` and open the URL printed by the command. WorkBuddy handles this URL automatically when testing the connector. After setup, `node src/cli.mjs status` checks the gateway, and `node src/cli.mjs logout` revokes the grant and removes managed models.
+- Run `node src/cli.mjs auth` and open the URL printed by the command. WorkBuddy handles this URL automatically when testing the connector. After setup, `node src/cli.mjs models` opens the model selection workflow, `node src/cli.mjs status` checks the gateway, and `node src/cli.mjs logout` revokes the grant and removes managed models.
 - Following an OS restart, the prototype can recover the saved login with `node src/cli.mjs serve`, or the user can reconnect. Automatic background service recovery is a release criterion.
 
 ## Release gates

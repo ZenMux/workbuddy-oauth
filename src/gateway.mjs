@@ -4,7 +4,7 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { getAccessToken, expireAccessToken } from './oauth.mjs';
 import { createOAuthTransport } from './oauth-network.mjs';
-import { model as workbuddyModel, upstreamModel } from './models.mjs';
+import { modelPrefix } from './models.mjs';
 
 function endpoint(value) {
   let url;
@@ -91,7 +91,9 @@ export async function startGateway(env = process.env, options = {}) {
         fail(400, 'Invalid model request.');
         return;
       }
-      if (request.model === workbuddyModel) request.model = upstreamModel;
+      if (typeof request.model === 'string' && request.model.startsWith(modelPrefix)) {
+        request.model = request.model.slice(modelPrefix.length);
+      }
       const body = JSON.stringify(request);
       const token = await (options.getAccessToken || getAccessToken)(env);
       headers.authorization = `Bearer ${token.accessToken}`;

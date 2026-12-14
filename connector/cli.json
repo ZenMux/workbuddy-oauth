@@ -1,9 +1,12 @@
 {
-  "runtime": { "type": "node", "version": ">=22.6.0" },
+  "runtime": {
+    "type": "node",
+    "version": ">=22.6.0"
+  },
   "init": {
-    "darwin": "npm install -g @zenmux/workbuddy-oauth@0.0.3",
-    "linux": "npm install -g @zenmux/workbuddy-oauth@0.0.3",
-    "win32": "npm install -g @zenmux/workbuddy-oauth@0.0.3"
+    "darwin": "npm install -g @zenmux/workbuddy-oauth@0.0.4",
+    "linux": "npm install -g @zenmux/workbuddy-oauth@0.0.4",
+    "win32": "npm install -g @zenmux/workbuddy-oauth@0.0.4"
   },
   "auth": {
     "darwin": "zenmux-workbuddy auth",

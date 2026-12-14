@@ -5,11 +5,14 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { configureModels } from './models.mjs';
 import { startGateway } from './gateway.mjs';
+import { loadCatalog, selectedModels } from './catalog.mjs';
+import { startModelSettings } from './model-settings.mjs';
 import { locked, oauthConfig, oauthLogin, oauthLogout, oauthStatus } from './oauth.mjs';
 import { atomicJson, readOptional, stateDirectory } from './storage.mjs';
 
 const env = process.env;
 const recordFile = join(stateDirectory(env), 'gateway.json');
+const selectionFile = join(stateDirectory(env), 'models-selection.json');
 
 async function contact(record, name, method = 'GET') {
   if (!record || !/^http:\/\/127\.0\.0\.1:[0-9]+$/.test(record.origin) ||
@@ -20,6 +23,17 @@ async function contact(record, name, method = 'GET') {
       signal: AbortSignal.timeout(1500), redirect: 'error',
     })).status === 204;
   } catch { return false; }
+}
+
+async function liveGateway() {
+  const record = await readOptional(recordFile);
+  return await contact(record, 'health') ? record : null;
+}
+
+async function syncModels(gateway) {
+  const catalog = await loadCatalog(env);
+  const selection = await readOptional(selectionFile);
+  await configureModels(env, gateway, selectedModels(catalog, selection?.ids));
 }
 
 async function daemon(mode) {
@@ -41,7 +55,7 @@ async function daemon(mode) {
       }),
     });
     if (await contact(previous, 'health')) {
-      await configureModels(env, previous);
+      await syncModels(previous);
       await notifyReady();
       return;
     }
@@ -66,7 +80,7 @@ async function daemon(mode) {
   process.once('SIGINT', () => { void stop(); });
   try {
     const record = { origin: gateway.origin, key: gateway.key };
-    await configureModels(env, record);
+    await syncModels(record);
     await atomicJson(recordFile, record);
     await notifyReady();
   } catch (error) {
@@ -75,9 +89,9 @@ async function daemon(mode) {
   }
 }
 
-async function startAuth({ linkOnly = false } = {}) {
+async function startAuth({ linkOnly = false, settings = false } = {}) {
   if (!oauthConfig(env).clientId || oauthConfig(env).clientId.startsWith('REPLACE_')) throw new Error('Set ZENMUX_WORKBUDDY_CLIENT_ID to the registered WorkBuddy OAuth client.');
-  const child = fork(fileURLToPath(import.meta.url), ['_daemon', linkOnly ? 'login-link' : 'login'], {
+  const child = fork(fileURLToPath(import.meta.url), ['_daemon', settings ? 'models' : linkOnly ? 'login-link' : 'login'], {
     detached: true, stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
   });
   await new Promise((resolve, reject) => {
@@ -91,6 +105,11 @@ async function startAuth({ linkOnly = false } = {}) {
     });
     child.once('error', error => { clearTimeout(timer); reject(error); });
     child.on('message', message => {
+      if (message.error) {
+        clearTimeout(timer);
+        reject(new Error(message.error));
+        return;
+      }
       if (message.url) {
         clearTimeout(timer);
         console.log(message.url);
@@ -125,7 +144,16 @@ try {
       await startAuth({ linkOnly: true });
     }
   }
-  else if (command === 'status') {
+  else if (command === 'models') {
+    await startAuth({ linkOnly: true, settings: true });
+  } else if (command === 'sync') {
+    await locked(oauthConfig(env), async () => {
+      const gateway = await liveGateway();
+      if (!gateway) throw new Error('请先连接 ZenMux。');
+      await syncModels(gateway);
+      console.log('WorkBuddy 模型已更新。');
+    }, 'lifecycle.lock');
+  } else if (command === 'status') {
     const status = await oauthStatus(env);
     const record = await readOptional(recordFile);
     if (status.signedIn && await contact(record, 'health')) console.log('ZenMux connected');
@@ -137,10 +165,22 @@ try {
     await configureModels(env, null);
     console.log(result.revoked ? 'ZenMux disconnected' : 'ZenMux disconnected locally; revoke the grant in your ZenMux account.');
   }, 'lifecycle.lock');
-  else if (command === 'serve' || command === '_daemon') {
+  else if (command === '_daemon' && process.argv[3] === 'models') {
+    try {
+      await startModelSettings(env, liveGateway, url => new Promise((resolve, reject) => {
+        process.send({ url }, error => {
+          if (error) { reject(error); return; }
+          if (process.connected) process.disconnect();
+          resolve();
+        });
+      }));
+    } catch {
+      if (process.connected) process.send({ error: '无法打开模型设置。请确认 ZenMux 已连接且模型目录可访问。' });
+    }
+  } else if (command === 'serve' || command === '_daemon') {
     await locked(oauthConfig(env), () => daemon(command === 'serve' ? 'restore' : process.argv[3]), 'lifecycle.lock');
   }
-  else throw new Error('Use zenmux-workbuddy login, auth, status, logout, or serve.');
+  else throw new Error('Use zenmux-workbuddy login, auth, models, sync, status, logout, or serve.');
 } catch (error) {
   console.error(error.message);
   process.exitCode = 1;

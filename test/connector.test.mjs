@@ -9,8 +9,9 @@ import { once } from 'node:events';
 import { promisify } from 'node:util';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { configureModels, model as oauthModel } from '../src/models.mjs';
+import { configureModels, modelPrefix } from '../src/models.mjs';
 
+const oauthModel = modelPrefix + 'openai/gpt-5';
 const execute = promisify(execFile);
 const entry = fileURLToPath(new URL('../src/cli.mjs', import.meta.url));
 
@@ -20,6 +21,14 @@ for (const loginCommand of ['auth', 'login']) test(`WorkBuddy ${loginCommand} co
   const previous = { id: 'openai/gpt-5', vendor: 'other-provider' };
   await writeFile(modelPath, JSON.stringify({ models: [previous], availableModels: [previous.id], extra: true }));
   const requests = [];
+  const models = [
+    { id: 'openai/gpt-5', display_name: 'GPT-5', publish_time: '2026-01-01' },
+    { id: 'openai/newest', display_name: 'Newest', publish_time: '2026-01-04' },
+    { id: 'deepseek/second', display_name: 'Second', publish_time: '2026-01-03' },
+    { id: 'google/third', display_name: 'Third', publish_time: '2026-01-02' },
+    { id: 'openai/image', display_name: 'Image', publish_time: '2026-01-05', output_modalities: ['image'] },
+  ].map(row => ({ output_modalities: ['text'], ...row }));
+
   const mock = createServer(async (req, res) => {
     let data = '';
     for await (const chunk of req) data += chunk;
@@ -30,6 +39,13 @@ for (const loginCommand of ['auth', 'login']) test(`WorkBuddy ${loginCommand} co
         access_token: refresh ? 'mock-access-2' : 'mock-access-1',
         refresh_token: refresh ? 'mock-refresh-2' : 'mock-refresh-1',
         expires_in: refresh ? 3600 : 1,
+      }));
+    } else if (req.url === '/api/v1/models') {
+      res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ data: models }));
+    } else if (req.url === '/protocols') {
+      res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({
+        data: models.map(row => ({ slug: row.id, suitable_api: 'chat.completions,responses' }))
+          .concat({ slug: 'openai/missing', suitable_api: 'responses' }),
       }));
     } else if (req.url === '/oauth/revoke') {
       res.writeHead(200, { 'content-type': 'application/json' }).end('{}');
@@ -48,6 +64,7 @@ for (const loginCommand of ['auth', 'login']) test(`WorkBuddy ${loginCommand} co
     ZENMUX_WORKBUDDY_OAUTH_BROWSER_ORIGIN: origin,
     ZENMUX_WORKBUDDY_CLIENT_ID: 'workbuddy-test-client',
     ZENMUX_API_BASE_URL: origin + '/api/v1',
+    ZENMUX_WORKBUDDY_PROTOCOL_CATALOG_URL: origin + '/protocols',
   };
   const run = command => execute(process.execPath, [entry, command], { env, timeout: 5000 });
   t.after(async () => {
@@ -87,13 +104,29 @@ for (const loginCommand of ['auth', 'login']) test(`WorkBuddy ${loginCommand} co
   const saved = JSON.parse(await readFile(modelPath, 'utf8'));
   assert.deepEqual(saved.models[0], previous);
   assert.equal(saved.models[1].api, 'openai-responses');
-  assert.deepEqual(saved.availableModels, [previous.id, oauthModel]);
+  assert.deepEqual(saved.availableModels, [previous.id, ...['openai/newest', 'deepseek/second', 'google/third'].map(id => modelPrefix + id)]);
+  const settingsUrl = (await run('models')).stdout.trim();
+  const page = await fetch(settingsUrl);
+  assert.equal(page.status, 200);
+  const markup = await page.text();
+  assert.match(markup, /openai\/gpt-5/);
+  assert.doesNotMatch(markup, /openai\/(image|missing)/);
+  assert.equal((await fetch(settingsUrl, {
+    method: 'POST', headers: { origin: 'https://example.test' },
+    body: new URLSearchParams({ model: 'openai/gpt-5' }),
+  })).status, 403);
+  assert.equal((await fetch(settingsUrl, {
+    method: 'POST', headers: { origin: new URL(settingsUrl).origin },
+    body: new URLSearchParams({ model: 'openai/gpt-5' }),
+  })).status, 200);
+  const chosen = JSON.parse(await readFile(modelPath, 'utf8'));
+  assert.deepEqual(chosen.availableModels, [previous.id, oauthModel]);
   assert.ok(!JSON.stringify(saved).includes('mock-access'));
   assert.ok(!JSON.stringify(saved).includes('mock-refresh'));
   if (process.platform !== 'win32') {
     assert.equal((await stat(join(env.ZENMUX_WORKBUDDY_HOME, 'credentials.json'))).mode & 0o777, 0o600);
   }
-  const model = saved.models[1];
+  const model = chosen.models[1];
   assert.equal((await fetch(model.url, { method: 'POST' })).status, 401);
   const response = await fetch(model.url, {
     method: 'POST',
@@ -103,13 +136,15 @@ for (const loginCommand of ['auth', 'login']) test(`WorkBuddy ${loginCommand} co
   assert.equal(response.status, 200);
   assert.match(response.headers.get('content-type'), /text\/event-stream/);
   assert.match(await response.text(), /"delta":"OK"/);
-  assert.equal(new URLSearchParams(requests[1].data).get('refresh_token'), 'mock-refresh-1');
-  assert.equal(requests[2].headers.authorization, 'Bearer mock-access-2');
-  assert.equal(requests[2].headers['x-title'], 'workbuddy');
-  assert.equal(JSON.parse(requests[2].data).model, 'openai/gpt-5');
+  const refresh = requests.find(row => new URLSearchParams(row.data).get('grant_type') === 'refresh_token');
+  const inference = requests.find(row => row.path === '/api/v1/responses');
+  assert.equal(new URLSearchParams(refresh.data).get('refresh_token'), 'mock-refresh-1');
+  assert.equal(inference.headers.authorization, 'Bearer mock-access-2');
+  assert.equal(inference.headers['x-title'], 'workbuddy');
+  assert.equal(JSON.parse(inference.data).model, 'openai/gpt-5');
 
   await run('logout');
-  assert.equal(new URLSearchParams(requests[3].data).get('token'), 'mock-refresh-2');
+  assert.equal(new URLSearchParams(requests.find(row => row.path === '/oauth/revoke').data).get('token'), 'mock-refresh-2');
   await assert.rejects(run('status'), { code: 1 });
   assert.deepEqual(JSON.parse(await readFile(modelPath, 'utf8')), { models: [previous], availableModels: [previous.id], extra: true });
 });
@@ -120,7 +155,7 @@ test('configuration refuses to overwrite an unmanaged entry using the OAuth mode
   const path = join(tmp, 'models.json');
   const original = JSON.stringify([{ id: oauthModel, vendor: 'custom' }]);
   await writeFile(path, original);
-  await assert.rejects(configureModels({ ZENMUX_WORKBUDDY_MODELS_PATH: path }, { origin: 'http://127.0.0.1:12345' }), /already has/);
+  await assert.rejects(configureModels({ ZENMUX_WORKBUDDY_MODELS_PATH: path }, { origin: 'http://127.0.0.1:12345' }, [{ id: 'openai/gpt-5' }]), /already has/);
   assert.equal(await readFile(path, 'utf8'), original);
 });
 

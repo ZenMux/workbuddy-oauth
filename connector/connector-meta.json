@@ -3,9 +3,9 @@
   "source": "zenmux-models",
   "type": "cli",
   "minWorkbuddyVersion": "5.0.0",
-  "description": "Say “Connect ZenMux” in chat and open the authorization link. Then select ZenMux · GPT-5 in the model picker.",
-  "description_zh": "在聊天里说「连接 ZenMux」，打开授权链接登录。授权后，在模型选择器中选择 ZenMux · GPT-5。",
-  "description_en": "Say “Connect ZenMux” in chat and open the authorization link. Then select ZenMux · GPT-5 in the model picker.",
+  "description": "Connect ZenMux, use Responses models, and choose which models appear in WorkBuddy.",
+  "description_zh": "在聊天里说「连接 ZenMux」完成授权。默认添加最新的 Responses 模型；说「选择 ZenMux 模型」可自定义列表。",
+  "description_en": "Connect ZenMux in chat and choose which Responses models appear in WorkBuddy.",
   "examples_zh": [
     "检查 ZenMux 的连接状态"
   ],

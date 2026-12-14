@@ -55,7 +55,7 @@ async function handle(input) {
     case 'tools/call':
       if (message.params?.name === tool.name) {
         const text = (await connected())
-          ? 'ZenMux connected. Select ZenMux · GPT-5 for Responses.'
+          ? 'ZenMux connected. Select a ZenMux model for Responses.'
           : 'ZenMux disconnected. Connect ZenMux Model Access in WorkBuddy.';
         write({ ...base, result: { content: [{ type: 'text', text }] } });
       } else {
