@@ -1,0 +1,22 @@
+README.md
+  s_a947bab1dad7de::t_9c6a27d96ec9af 3,33
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "572e4b3b79e120c3167a02f80707d35a2532ceb0",
+  "prompts": {},
+  "sessions": {
+    "s_a947bab1dad7de": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2731c-c3c5-7f81-857b-635ebe711193",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "箕宿 <jixiu.zlw@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_9c6a27d96ec9af": 121
+  }
+}
