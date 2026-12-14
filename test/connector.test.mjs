@@ -1,0 +1,119 @@
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { spawn, execFile } from 'node:child_process';
+import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { once } from 'node:events';
+import { promisify } from 'node:util';
+import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { configureModels, model as oauthModel } from '../src/models.mjs';
+
+const execute = promisify(execFile);
+const entry = fileURLToPath(new URL('../src/cli.mjs', import.meta.url));
+
+test('WorkBuddy auth command completes PKCE, rotates tokens, streams Responses and removes only its model', { timeout: 15000 }, async t => {
+  const tmp = await mkdtemp(join(tmpdir(), 'zenmux-workbuddy-test-'));
+  const modelPath = join(tmp, 'models.json');
+  const previous = { id: 'openai/gpt-5', vendor: 'other-provider' };
+  await writeFile(modelPath, JSON.stringify({ models: [previous], availableModels: [previous.id], extra: true }));
+  const requests = [];
+  const mock = createServer(async (req, res) => {
+    let data = '';
+    for await (const chunk of req) data += chunk;
+    requests.push({ path: req.url, headers: req.headers, data });
+    if (req.url === '/oauth/token') {
+      const refresh = new URLSearchParams(data).get('grant_type') === 'refresh_token';
+      res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({
+        access_token: refresh ? 'mock-access-2' : 'mock-access-1',
+        refresh_token: refresh ? 'mock-refresh-2' : 'mock-refresh-1',
+        expires_in: refresh ? 3600 : 1,
+      }));
+    } else if (req.url === '/oauth/revoke') {
+      res.writeHead(200, { 'content-type': 'application/json' }).end('{}');
+    } else if (req.url === '/api/v1/responses') {
+      res.writeHead(200, { 'content-type': 'text/event-stream' });
+      res.end('event: response.output_text.delta\ndata: {"delta":"OK"}\n\n');
+    } else res.writeHead(404).end();
+  });
+  mock.listen(0, '127.0.0.1');
+  await once(mock, 'listening');
+  const origin = 'http://127.0.0.1:' + mock.address().port;
+  const env = { ...process.env,
+    ZENMUX_WORKBUDDY_HOME: join(tmp, 'state'),
+    ZENMUX_WORKBUDDY_MODELS_PATH: modelPath,
+    ZENMUX_WORKBUDDY_OAUTH_ORIGIN: origin,
+    ZENMUX_WORKBUDDY_OAUTH_BROWSER_ORIGIN: origin,
+    ZENMUX_WORKBUDDY_CLIENT_ID: 'workbuddy-test-client',
+    ZENMUX_API_BASE_URL: origin + '/api/v1',
+  };
+  const run = command => execute(process.execPath, [entry, command], { env, timeout: 5000 });
+  t.after(async () => {
+    await run('logout').catch(() => {});
+    mock.closeAllConnections();
+    await new Promise(resolve => mock.close(resolve));
+    await rm(tmp, { recursive: true, force: true });
+  });
+
+  const auth = spawn(process.execPath, [entry, 'auth'], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+  const exited = once(auth, 'exit');
+  const [line] = await Promise.race([
+    once(auth.stdout, 'data'),
+    exited.then(([code]) => { throw new Error('Auth exited before returning a URL: ' + code); }),
+  ]);
+  const authorize = new URL(line.toString().trim());
+  assert.equal(authorize.pathname, '/oauth/authorize');
+  assert.equal(authorize.searchParams.get('code_challenge_method'), 'S256');
+  assert.equal(authorize.searchParams.get('scope'), 'inference:invoke offline_access');
+  const callback = new URL(authorize.searchParams.get('redirect_uri'));
+  callback.searchParams.set('code', 'example-code');
+  callback.searchParams.set('state', 'invalid-state');
+  assert.equal((await fetch(callback)).status, 400);
+  callback.searchParams.set('state', authorize.searchParams.get('state'));
+  assert.equal((await fetch(callback)).status, 200);
+  assert.equal((await exited)[0], 0);
+  assert.match((await run('status')).stdout, /^ZenMux connected/);
+
+  const token = new URLSearchParams(requests[0].data);
+  assert.equal(createHash('sha256').update(token.get('code_verifier')).digest('base64url'), authorize.searchParams.get('code_challenge'));
+  const saved = JSON.parse(await readFile(modelPath, 'utf8'));
+  assert.deepEqual(saved.models[0], previous);
+  assert.equal(saved.models[1].api, 'openai-responses');
+  assert.deepEqual(saved.availableModels, [previous.id, oauthModel]);
+  assert.ok(!JSON.stringify(saved).includes('mock-access'));
+  assert.ok(!JSON.stringify(saved).includes('mock-refresh'));
+  if (process.platform !== 'win32') {
+    assert.equal((await stat(join(env.ZENMUX_WORKBUDDY_HOME, 'credentials.json'))).mode & 0o777, 0o600);
+  }
+  const model = saved.models[1];
+  assert.equal((await fetch(model.url, { method: 'POST' })).status, 401);
+  const response = await fetch(model.url, {
+    method: 'POST',
+    headers: { authorization: 'Bearer ' + model.apiKey, 'content-type': 'application/json' },
+    body: JSON.stringify({ model: model.id, input: 'Reply OK', stream: true }),
+  });
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('content-type'), /text\/event-stream/);
+  assert.match(await response.text(), /"delta":"OK"/);
+  assert.equal(new URLSearchParams(requests[1].data).get('refresh_token'), 'mock-refresh-1');
+  assert.equal(requests[2].headers.authorization, 'Bearer mock-access-2');
+  assert.equal(requests[2].headers['x-title'], 'workbuddy');
+  assert.equal(JSON.parse(requests[2].data).model, 'openai/gpt-5');
+
+  await run('logout');
+  assert.equal(new URLSearchParams(requests[3].data).get('token'), 'mock-refresh-2');
+  await assert.rejects(run('status'), { code: 1 });
+  assert.deepEqual(JSON.parse(await readFile(modelPath, 'utf8')), { models: [previous], availableModels: [previous.id], extra: true });
+});
+
+test('configuration refuses to overwrite an unmanaged entry using the OAuth model ID', async t => {
+  const tmp = await mkdtemp(join(tmpdir(), 'zenmux-workbuddy-models-'));
+  t.after(() => rm(tmp, { recursive: true, force: true }));
+  const path = join(tmp, 'models.json');
+  const original = JSON.stringify([{ id: oauthModel, vendor: 'custom' }]);
+  await writeFile(path, original);
+  await assert.rejects(configureModels({ ZENMUX_WORKBUDDY_MODELS_PATH: path }, { origin: 'http://127.0.0.1:12345' }), /already has/);
+  assert.equal(await readFile(path, 'utf8'), original);
+});

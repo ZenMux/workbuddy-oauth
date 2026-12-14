@@ -1,0 +1,29 @@
+{
+  "runtime": { "type": "node", "version": ">=22.6.0" },
+  "init": {
+    "darwin": "npm install -g @zenmux/workbuddy-oauth@0.0.1",
+    "linux": "npm install -g @zenmux/workbuddy-oauth@0.0.1",
+    "win32": "npm install -g @zenmux/workbuddy-oauth@0.0.1"
+  },
+  "auth": {
+    "darwin": "zenmux-workbuddy auth",
+    "linux": "zenmux-workbuddy auth",
+    "win32": "zenmux-workbuddy.cmd auth"
+  },
+  "status": {
+    "darwin": "zenmux-workbuddy status",
+    "linux": "zenmux-workbuddy status",
+    "win32": "zenmux-workbuddy.cmd status"
+  },
+  "unAuth": {
+    "darwin": "zenmux-workbuddy logout",
+    "linux": "zenmux-workbuddy logout",
+    "win32": "zenmux-workbuddy.cmd logout"
+  },
+  "authWaitForExit": true,
+  "authUrlDomain": "zenmux.ai",
+  "statusMatch": "^ZenMux connected",
+  "env": {
+    "ZENMUX_WORKBUDDY_CLIENT_ID": "zpc_WtTuOH6h0Q4sDx-e-Q_awJ3k"
+  }
+}

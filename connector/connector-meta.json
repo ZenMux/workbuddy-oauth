@@ -1,0 +1,11 @@
+{
+  "name": "ZenMux",
+  "source": "zenmux-models",
+  "type": "cli",
+  "minWorkbuddyVersion": "5.0.0",
+  "description": "Sign in to ZenMux and configure GPT-5 through OpenAI Responses.",
+  "description_zh": "登录 ZenMux，在 WorkBuddy 中通过 OpenAI Responses 使用 GPT-5。",
+  "description_en": "Sign in to ZenMux and use GPT-5 through OpenAI Responses.",
+  "examples_zh": ["检查 ZenMux 的连接状态"],
+  "examples_en": ["Check my ZenMux connection status"]
+}

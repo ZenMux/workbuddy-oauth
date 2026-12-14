@@ -1,0 +1,12 @@
+{
+  "name": "@zenmux/workbuddy-oauth",
+  "version": "0.0.1",
+  "private": true,
+  "description": "ZenMux OAuth model access for WorkBuddy",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "bin": { "zenmux-workbuddy": "./src/cli.mjs" },
+  "files": ["src", "connector", "docs", "README.md"],
+  "scripts": { "test": "node --test" },
+  "dependencies": { "undici": "7.29.1" }
+}

@@ -1,0 +1,132 @@
+#!/usr/bin/env node
+import { fork } from 'node:child_process';
+import { unlink } from 'node:fs/promises';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { configureModels } from './models.mjs';
+import { startGateway } from './gateway.mjs';
+import { locked, oauthConfig, oauthLogin, oauthLogout, oauthStatus } from './oauth.mjs';
+import { atomicJson, readOptional, stateDirectory } from './storage.mjs';
+
+const env = process.env;
+const recordFile = join(stateDirectory(env), 'gateway.json');
+
+async function contact(record, name, method = 'GET') {
+  if (!record || !/^http:\/\/127\.0\.0\.1:[0-9]+$/.test(record.origin) ||
+      typeof record.key !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(record.key)) return false;
+  try {
+    return (await fetch(record.origin + '/_workbuddy/' + name, {
+      method, headers: { authorization: 'Bearer ' + record.key },
+      signal: AbortSignal.timeout(1500), redirect: 'error',
+    })).status === 204;
+  } catch { return false; }
+}
+
+async function daemon(mode) {
+  const previous = await readOptional(recordFile);
+  async function notifyReady() {
+    if (!process.connected) return;
+    await new Promise(resolve => process.send({ ready: true }, resolve));
+    process.disconnect();
+  }
+  if (mode === 'login') {
+    await oauthLogin(env, {
+      log: () => {},
+      onAuthorize: url => new Promise((resolve, reject) => {
+        process.send({ url }, error => {
+          if (error) { reject(error); return; }
+          resolve();
+        });
+      }),
+    });
+    if (await contact(previous, 'health')) {
+      await configureModels(env, previous);
+      await notifyReady();
+      return;
+    }
+  } else {
+    if (!(await oauthStatus(env)).signedIn) throw new Error('Sign in through the WorkBuddy connector first.');
+    if (await contact(previous, 'health')) return;
+  }
+  let gateway;
+  let stopping = false;
+  async function stop() {
+    if (stopping) return;
+    stopping = true;
+    await gateway?.close();
+    if ((await readOptional(recordFile))?.key === gateway?.key) {
+      await unlink(recordFile).catch(error => { if (error.code !== 'ENOENT') throw error; });
+    }
+  }
+  const priorPort = previous && /^http:\/\/127\.0\.0\.1:[0-9]+$/.test(previous.origin)
+    ? Number(new URL(previous.origin).port) : undefined;
+  gateway = await startGateway(env, { port: priorPort, key: previous?.key, onStop: () => { void stop(); } });
+  process.once('SIGTERM', () => { void stop(); });
+  process.once('SIGINT', () => { void stop(); });
+  try {
+    const record = { origin: gateway.origin, key: gateway.key };
+    await configureModels(env, record);
+    await atomicJson(recordFile, record);
+    await notifyReady();
+  } catch (error) {
+    await stop();
+    throw error;
+  }
+}
+
+async function startAuth() {
+  if (!oauthConfig(env).clientId || oauthConfig(env).clientId.startsWith('REPLACE_')) throw new Error('Set ZENMUX_WORKBUDDY_CLIENT_ID to the registered WorkBuddy OAuth client.');
+  const child = fork(fileURLToPath(import.meta.url), ['_daemon', 'login'], {
+    detached: true, stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
+  });
+  await new Promise((resolve, reject) => {
+    let timer = setTimeout(() => {
+      child.kill();
+      reject(new Error('Authorization preparation timed out.'));
+    }, 8500);
+    child.once('exit', () => {
+      clearTimeout(timer);
+      reject(new Error('ZenMux authorization or model setup failed.'));
+    });
+    child.once('error', error => { clearTimeout(timer); reject(error); });
+    child.on('message', message => {
+      if (message.url) {
+        clearTimeout(timer);
+        console.log(message.url);
+        timer = setTimeout(() => {
+          child.kill();
+          reject(new Error('ZenMux authorization timed out.'));
+        }, 300000);
+      } else if (message.ready) {
+        clearTimeout(timer);
+        child.unref();
+        child.channel?.unref();
+        resolve();
+      }
+    });
+  });
+}
+
+const command = process.argv[2];
+try {
+  if (command === 'auth') await startAuth();
+  else if (command === 'status') {
+    const status = await oauthStatus(env);
+    const record = await readOptional(recordFile);
+    if (status.signedIn && await contact(record, 'health')) console.log('ZenMux connected');
+    else { console.log('ZenMux disconnected'); process.exitCode = 1; }
+  } else if (command === 'logout') await locked(oauthConfig(env), async () => {
+    const record = await readOptional(recordFile);
+    const result = await oauthLogout(env);
+    if (record) await contact(record, 'stop', 'POST');
+    await configureModels(env, null);
+    console.log(result.revoked ? 'ZenMux disconnected' : 'ZenMux disconnected locally; revoke the grant in your ZenMux account.');
+  }, 'lifecycle.lock');
+  else if (command === 'serve' || command === '_daemon') {
+    await locked(oauthConfig(env), () => daemon(command === 'serve' ? 'restore' : process.argv[3]), 'lifecycle.lock');
+  }
+  else throw new Error('Use zenmux-workbuddy auth, status, logout, or serve.');
+} catch (error) {
+  console.error(error.message);
+  process.exitCode = 1;
+}

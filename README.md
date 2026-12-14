@@ -1,0 +1,36 @@
+# ZenMux for WorkBuddy
+
+Prototype for a WorkBuddy-managed CLI connector. Users install the connector and authorize ZenMux in WorkBuddy. The connector runs OAuth PKCE, adds **ZenMux · GPT-5** to WorkBuddy's model configuration, and forwards Responses requests through an authenticated loopback gateway. Only the local gateway key is written to WorkBuddy's model file. OAuth tokens stay in the connector's private state directory. Upstream requests carry `X-Title: workbuddy`.
+
+## Install from WorkBuddy
+
+Give WorkBuddy this repository URL and ask:
+
+> Read the README at https://github.com/ZenMux/workbuddy-oauth and register the ZenMux Model Access plugin on this Mac. Keep my existing models and leave browser authorization for me to complete.
+
+The workflow for WorkBuddy's `plugin-creator` skill is:
+
+1. Clone this repository, run `npm ci --ignore-scripts` and `npm test`.
+2. Run `python3 scripts/register-local.py`. This packages the CLI locally and uses WorkBuddy's bundled plugin registration script to add **ZenMux Model Access** to the local marketplace. It does not require publishing an npm package. If this Mac needs an existing SOCKS5 proxy to reach ZenMux, set `ZENMUX_WORKBUDDY_SOCKS_PROXY` for this command.
+3. Confirm the plugin appears under **Discover → Plugins**. If it is not installed automatically, install it from the local marketplace. Open its CLI login action, complete the ZenMux browser authorization, then check for **ZenMux · GPT-5** in the conversation model picker.
+4. Send a short test prompt. Use the plugin's logout action to revoke the grant and remove its model entry.
+
+The registration helper targets the macOS desktop client. It adds a plugin to the local marketplace and does not start OAuth or send a model request. Existing WorkBuddy API-key configurations are kept. The plugin currently requires a running local gateway to answer model requests.
+
+## Local prototype
+
+- Install dependencies with `npm ci` and run `npm test`.
+- Use a dedicated ZenMux OAuth client registered with the settings in `docs/oauth-client-registration.json`. Set its client ID as `ZENMUX_WORKBUDDY_CLIENT_ID`. The prototype does not register a client or reuse an existing application's client ID.
+- Use `ZENMUX_WORKBUDDY_MODELS_PATH` to test against a separate WorkBuddy model file. The default targets the domestic desktop app at `~/.workbuddy/models.json`. The OAuth entry uses a separate local model ID, so it can coexist with a manually configured GPT-5.
+- Run `node src/cli.mjs auth` and open the URL printed by the command. WorkBuddy handles this URL automatically when testing the connector. After setup, `node src/cli.mjs status` checks the gateway, and `node src/cli.mjs logout` revokes the grant and removes managed models.
+- Following an OS restart, the prototype can recover the saved login with `node src/cli.mjs serve`, or the user can reconnect. Automatic background service recovery is a release criterion.
+
+## Release gates
+
+1. Verify the registered dedicated client, confirm the supplied ZenMux connector icon meets the marketplace asset guidelines, and publish an approved CLI package version. The package is currently private. The manifest contains the dedicated public WorkBuddy client ID.
+2. Validate the hosted connector through WorkBuddy preview. Confirm the authorization button, market policy for loopback services and local model config writes, model picker reload, actual Responses streaming, restart recovery, disconnect, and the supported operating systems.
+3. Prefer a native OAuth model-provider interface when WorkBuddy exposes one. A direct native integration would remove the local gateway.
+
+The OAuth, proxy, and gateway transport logic is adapted from ZenMux CLI. The connector does not depend on the ZenMux CLI or its compatibility engine at runtime.
+
+[WorkBuddy connector development](https://open.workbuddy.cn/docs/connector)
