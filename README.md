@@ -10,8 +10,10 @@ Give WorkBuddy this repository URL and ask:
 
 The workflow for WorkBuddy's `plugin-creator` skill is:
 
-1. Clone this repository, run `npm ci --ignore-scripts` and `npm test`.
-2. Run `python3 scripts/register-local.py`. This packages the CLI locally and uses WorkBuddy's bundled plugin registration script to add **ZenMux Model Access** to the local marketplace. It does not require publishing an npm package. If this Mac needs an existing SOCKS5 proxy to reach ZenMux, set `ZENMUX_WORKBUDDY_SOCKS_PROXY` for this command.
+**Use the GitHub source checkout for local installation.** The package `@zenmux/workbuddy-oauth` has no published npm release. The `connector/cli.json` template is for a future marketplace release.
+
+1. Clone this repository. From the checkout, run `npm ci --ignore-scripts` to install the published dependencies from the lockfile, then run `npm test`.
+2. Run `python3 scripts/register-local.py`. It packs this checkout into a local `.tgz`, configures WorkBuddy to install the CLI from that file, and registers **ZenMux Model Access** in the local marketplace. If this Mac needs an existing SOCKS5 proxy to reach ZenMux, set `ZENMUX_WORKBUDDY_SOCKS_PROXY` for this command.
 3. Confirm the plugin appears under **Discover → Plugins**. If it is not installed automatically, install it from the local marketplace. Open its CLI login action, complete the ZenMux browser authorization, then check for **ZenMux · GPT-5** in the conversation model picker.
 4. Send a short test prompt. Use the plugin's logout action to revoke the grant and remove its model entry.
 
